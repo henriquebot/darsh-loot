@@ -13,6 +13,7 @@ import { disarmCheckOf, hasDisarmDc } from "./trap-disarm.mjs";
 import { normalizeHidden } from "./hidden.mjs";
 import { normalizeImages } from "./trap-images.mjs";
 import { normalizeTrap } from "./traps.mjs";
+import { normalizeMove } from "./trap-moves.mjs";
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const plain = id => ({ id, rotation: 0, length: null });
@@ -42,19 +43,25 @@ export function readSpot(trap) {
     skills: (hidden.skill === "arc") ? [...SPOT_SKILLS, "arc"] : SPOT_SKILLS, tools: disarmCheckOf(trap) };
 }
 
+/** What it does to the place of its victims. A pit of the DMG says that its damage is the fall's (TRP-249). A given level, an arrival are one scene's. */
+function readMove({ trap, pit=false }) {
+  const move = normalizeMove(trap.move);
+  return { ...move, level: "", place: null, counted: move.counted ?? (pit || null) };
+}
+
 /**
  * The window's state from a trap.
  * @param {{ uuid: string, name: string, img: string, values: object|null, sheet: string[], trap: object, hasArea: boolean, text: string|null }} source
- *   adapter/trap-source.mjs `readTrap`; `values` null: its sheet is not one the form holds, `sheet` says what it launches
+ *   adapter/trap-source.mjs `readTrap`, `pit`: one of the DMG's two; `values` null: its sheet is not one the form holds, `sheet` says what it launches
  * @param {{ state: object, names?: string[], edit?: boolean }} into   `names`: those already borne by an actor
  */
 export function fromTrap(source, { state, names=[], edit=false }) {
   const typed = state.name.trim() && (state.name !== state.proposed), proposed = (edit || !names.includes(source.name)) ? source.name : nextName(source.name, names);
-  const answers = { name: typed ? state.name : proposed, img: source.img, images: normalizeImages(source.trap.images), effects: readEffects(source.trap), values: source.values ?? state.values, zones: readZones(source.trap, source.hasArea), spot: readSpot(source.trap), text: source.text };
+  const answers = { name: typed ? state.name : proposed, img: source.img, images: normalizeImages(source.trap.images), effects: readEffects(source.trap), values: source.values ?? state.values, zones: readZones(source.trap, source.hasArea), spot: readSpot(source.trap), move: readMove(source), text: source.text };
   return { ...state, ...answers, proposed, edit, from: "copy", source: source.uuid, sheet: source.values ? null : source.sheet, trap: source.trap, was: { ...answers, name: source.name } };
 }
 
-/** What the GM changed of the trap it comes from: `{ name, img, images, effects, values, zones, spot, text }`, each true or false. */
+/** What the GM changed of the trap it comes from: `{ name, img, images, effects, values, zones, spot, move, text }`, each true or false. */
 export const changesOf = state => Object.fromEntries(Object.keys(state.was).map(key => [key, !((key === "effects") ? sameEffects : same)(state.was[key], state[key])]));
 
 const BLOW = ["kind", "bonus", "ability", "dc", "half", "formula", "type", "condition"];
@@ -79,7 +86,7 @@ export function rebase(state, source) {
   const notes = changed.text && !same(now.text, state.was.text) && !same(now.text, state.text);
   return { notes, lost: changed.values && !source.values, state: { ...now, name: changed.name ? state.name : now.name, proposed: state.edit ? now.proposed : state.proposed, img: changed.img ? state.img : now.img, images: mine("images"), effects: rebasedEffects(state.was.effects, state.effects, now.effects),
     values: (changed.values && source.values) ? blowNow(source.values, state.was.values, state.values) : now.values,
-    zones: later ? now.zones : { ...mine("zones", parts), kept }, spot: { ...mine("spot"), skills: now.spot.skills, tools: now.spot.tools }, text: changed.text ? state.text : now.text } };
+    zones: later ? now.zones : { ...mine("zones", parts), kept }, spot: { ...mine("spot"), skills: now.spot.skills, tools: now.spot.tools }, move: mine("move"), text: changed.text ? state.text : now.text } };
 }
 
 /** The zones chosen, in the trap's settings: a part left alone keeps its own. */
@@ -97,12 +104,12 @@ function withZones(trap, { zones, was }) {
 export function copiedSettings(state) {
   const changed = changesOf(state);
   const zoned = changed.zones ? withZones(state.trap, state) : state.trap, trap = changed.effects ? trapWithEffects(zoned, state.effects) : zoned;
-  return { ...trapWithSpot(trap, state.spot), ...(changed.images ? { images: state.images } : {}), enabled: true };
+  return { ...trapWithSpot(trap, state.spot), ...(changed.images ? { images: state.images } : {}), ...(changed.move ? { move: state.move } : {}), enabled: true };
 }
 
 /** What a trap changed writes on its settings: the parts the GM touched, nothing else. */
 export function editedSettings(state) {
   const changed = changesOf(state), all = copiedSettings(state);
-  const keys = [...(changed.zones ? ["zones", "effectOn"] : []), ...(changed.spot ? ["disarmDc", "hidden", "rearm", "delay", "failure"] : []), ...(changed.images ? ["images"] : []), ...(changed.effects ? ["animation", "sound", "onTrap"] : [])];
+  const keys = [...(changed.zones ? ["zones", "effectOn"] : []), ...(changed.spot ? ["disarmDc", "hidden", "rearm", "delay", "failure"] : []), ...(changed.images ? ["images"] : []), ...(changed.effects ? ["animation", "sound", "onTrap"] : []), ...(changed.move ? ["move"] : [])];
   return Object.fromEntries(keys.filter(key => all[key] !== undefined).map(key => [key, all[key]]));
 }

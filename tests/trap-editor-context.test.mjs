@@ -5,14 +5,15 @@ import { installFakeFoundry } from "./fake-foundry.mjs";
 import { toDraft } from "../module/scripts/core/trap-draft.mjs";
 
 installFakeFoundry();
+globalThis.dnd5e = { utils: { defaultUnits: () => "ft" } };
 const { editorContext } = await import("../module/scripts/apps/trap-editor-context.mjs");
 const { strikeChoice } = await import("../module/scripts/adapter/trap-carrier.mjs");
 const { lockTrapEntries } = await import("../module/scripts/runtime/trap-menu.mjs");
 const editorScene = await import("../module/scripts/apps/trap-editor-scene.mjs");
 
 const context = (kind, raw={}) => {
-  const scene = { regions: [], tiles: [], tokens: [], walls: [], getFlag: () => undefined, grid: { size: 100, distance: 5 } };
-  const doc = { uuid: `Scene.s.${kind}`, id: "x", parent: scene, name: "Test", system: {}, getFlag: () => undefined, flags: {} };
+  const scene = { regions: [], tiles: [], tokens: [], walls: [], getFlag: () => undefined, grid: { size: 100, distance: 5 }, levels: [{ id: "ground", name: "Ground", elevation: { base: 0 } }] };
+  const doc = { uuid: `Scene.s.${kind}`, id: "x", parent: scene, name: "Test", system: {}, getFlag: () => undefined, flags: {}, includedInLevel: () => true };
   return editorContext({ carrier: { kind, doc, scene }, draft: toDraft(kind, { enabled: true, minSize: "lg", ...raw }), dmgList: [], which: "own" });
 };
 

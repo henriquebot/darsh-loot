@@ -284,6 +284,6 @@ function onGone() {
 }
 
 export function registerQuickZones() {
-  route("canvasTearDown", "quick zones given up", giveUpQuickZones);
+  route("canvasTearDown", "quick zones given up", () => { if ( quickZonesOpen()?.mine ) giveUpQuickZones(); });   // an arrival being chosen stays, on another level
   for ( const type of ["Token", "Wall", "Region", "RegionBehavior"] ) route(`delete${type}`, "quick zones given up", onGone);
 }

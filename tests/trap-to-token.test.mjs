@@ -13,7 +13,8 @@ const SYSTEM = {
   source: { uuid: STATUE, likeTrigger: false, hidden: { enabled: true, skill: "arc", dc: 19, passive: 5, radius: 35, found: false, text: "a statue" } },
   initiative: 7, effectRegion: null, armed: false, rearm: "time", delay: 30, triggeredAt: 1234, disarmDc: 23, disarmCheck: "arc", failure: "nothing", disarmed: true,
   linked: false, masked: true, variant: "trap", disarmable: false, animation: { mode: "pick", src: "a.webm" }, sound: { mode: "none", src: "" },
-  hazardHits: { turn: "", ids: [] }, hidden: { enabled: true, skill: "inv", dc: 17, passive: 20, radius: 25, found: true, text: "a slab" }
+  hazardHits: { turn: "", ids: [] }, hidden: { enabled: true, skill: "inv", dc: 17, passive: 20, radius: 25, found: true, text: "a slab" },
+  move: { dir: "down", to: "level", level: "cellar", feet: 20, always: true, counted: false }
 };
 const FLAGS = { checksFrom: "x", tried: ["a1"], sourceTried: ["a2"], handout: { src: "hall.webp", caption: "The hall" } };
 const convert = (system={}, o={}) => tokenFlags({ system: { ...SYSTEM, ...system }, flags: FLAGS, actor: ACTOR, fate: "stays", masked: true,

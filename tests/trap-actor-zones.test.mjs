@@ -63,7 +63,7 @@ describe("dropped", () => {
   it("an actor without zones: one token and nothing else, as before", async () => {
     state.actor = actorWith(undefined);
     const token = await drop();
-    expect([scene.regions.size, token.getFlag(DAS, "trap").triggerRegion, creation]).toEqual([0, null, { parent: scene }]);
+    expect([scene.regions.size, token.getFlag(DAS, "trap").triggerRegion, creation]).toEqual([0, null, { parent: scene, dloDropped: true }]);
   });
   it("its zones are laid around it, on its level and height, linked and named for it", async () => {
     state.actor = actorWith(storedZones([SLAB, LINE]));

@@ -44,7 +44,7 @@
   <p class="hint">{{sheet.hint}}</p>
   {{#if sheet.open}}<button type="button" id="{{id}}-sheet" class="dlo-creator-file" data-action="openSheet"><i class="fa-solid fa-id-card" inert></i> <span>{{localize "DLO.TrapEditor.EditStrike.Sheet"}}</span></button>{{/if}}
   {{else}}
-  <div class="dlo-creator-cards" role="group" aria-label="{{localize "DLO.SimpleTrap.KindLabel"}}">
+  <div class="dlo-creator-cards dlo-four" role="group" aria-label="{{localize "DLO.SimpleTrap.KindLabel"}}">
     {{#each kinds}}
     <button type="button" id="{{../id}}-kind-{{kind}}" data-action="choose" data-field="kind" data-value="{{kind}}" aria-pressed="{{on}}">
       <i class="{{icon}}" inert></i><b>{{label}}</b><small>{{hint}}</small>
@@ -68,6 +68,7 @@
     </div>
   </div>
   {{/if}}
+  {{#if has.damage}}
   <div class="form-group">
     <label for="{{id}}-formula">{{localize "DLO.SimpleTrap.Damage"}}</label>
     <div class="form-fields">
@@ -88,6 +89,8 @@
     <p class="hint">{{conditionHint}}{{#if levelHint}} <b>{{levelHint}}</b>{{/if}}</p>
   </div>
   {{/if}}
+  {{/if}}
+  {{> "modules/darsh-loot/templates/trap-editor/moves.hbs"}}
   {{/if}}
 
   {{#with shapes}}

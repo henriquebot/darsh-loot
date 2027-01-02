@@ -32,6 +32,27 @@ describe("what blocks a screen", () => {
   });
 });
 
+describe("what it does to the place of its victims (TRP-239)", () => {
+  const all = { seen: 99, ids }, parts = state => sayTrap(state, all).map(p => p.key);
+  it("nothing by default, and nothing of it in the trap", () => {
+    expect(chosenTrap(given({}))).not.toHaveProperty("move");
+    expect(parts(given({})).some(key => key.startsWith("Say.moves"))).toBe(false);
+  });
+  it("no damage: refused alone, accepted with a movement, whose distance is asked", () => {
+    expect(stepProblem("strike", given({ kind: "none" }), ids)).toEqual({ field: "kind", why: "useless" });
+    expect(stepProblem("strike", given({ kind: "none", "move.dir": "down" }), ids)).toEqual({ field: "move.feet", why: "move.feet" });
+    const fall = given({ kind: "none", "move.dir": "down", "move.feet": "20" });
+    expect(stepProblem("strike", fall, ids)).toBeNull();
+    expect(chosenTrap(fall).move).toMatchObject({ dir: "down", to: "feet", feet: 20 });
+    expect(parts(fall)).toEqual(expect.arrayContaining(["Say.none", "Say.moves"]));
+  });
+  it("read aloud: who is moved follows the blow; the box counts for a save alone", () => {
+    const said = changes => parts(given({ "move.dir": "down", "move.goal": "below", ...changes })).find(key => key.startsWith("Say.moves"));
+    const save = { kind: "save", ability: "dex", dc: "15", formula: "1d6", type: "fire" }, hit = { kind: "attack", bonus: "5", formula: "1d6", type: "fire" };
+    expect([said(save), said({ ...save, "move.always": true }), said(hit), said({ ...hit, "move.always": true })]).toEqual(["Say.movesFailed", "Say.moves", "Say.movesHit", "Say.movesHit"]);
+  });
+});
+
 describe("the list of screens", () => {
   const list = (state, at, seen) => creatorSteps(state, { at, seen, ids }).map(s => `${s.id}${s.current ? "*" : ""}${s.done ? "+" : ""}${s.open ? "" : "-"}`);
   it("opens one by one, each ticked once passed", () => {

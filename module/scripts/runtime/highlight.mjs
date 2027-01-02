@@ -37,6 +37,7 @@ import { isHazard } from "../core/hazards.mjs";
 import { trapPieceGraphics } from "./trap-piece-draw.mjs";
 import { refreshAreaPreview, areaPreviewState } from "./trap-area.mjs";
 import { quickZonesOpen } from "./trap-quick-state.mjs";
+import { arrivalGraphics } from "./trap-arrival-mark.mjs";
 import { TrapEditor } from "../apps/trap-editor.mjs";
 import { armedAt } from "../core/traps.mjs";
 import { concealed } from "../core/hidden.mjs";
@@ -321,6 +322,8 @@ export function redraw() {
   container.addChild(g);
   // TRP-121: the GM's traps, by piece, over the rest.
   if ( pieces ) container.addChild(trapPieceGraphics(pieces.pieces, pieces.doors));
+  const arrivals = arrivalGraphics();   // TRP-255: the GM's own
+  if ( arrivals ) container.addChild(arrivals);
   // TRP-123: the trap window's layout preview follows what moved on the scene.
   refreshAreaPreview();
 }
@@ -365,6 +368,7 @@ export function registerHighlight() {
   route("canvasTearDown", "highlight", () => { layer = null; active = false; hovered = null; });
   // TRP-121: this client's setting changed (runtime/settings.mjs).
   route(`${MODULE_ID}.trapPieceColors`, "highlight", () => redraw());
+  for ( const hook of ["controlToken", "controlWall", "controlRegion"] ) route(hook, "highlight: where the trap selected teleports", () => { if ( game.user.isGM ) redrawLater(); });
   // As long as the key is held: what changes before one's eyes (emptied chest, found hiding place, death, combat).
   for ( const hook of ["updateRegionBehavior", "createRegionBehavior", "deleteRegionBehavior", "createRegion", "deleteRegion", "updateRegion", "updateTile", "updateToken",
     "updateWall", "deleteWall",

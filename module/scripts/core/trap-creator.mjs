@@ -5,7 +5,7 @@
  *
  * The window works on one plain state: `{ from, name, img, images, effects, folder, values, zones, spot }` — `images` those of its states (core/trap-images.mjs), `effects` what it shows and plays when it strikes (core/trap-creator-effects.mjs) — `values` the simple trap's form
  * (core/simple-trap.mjs), `zones` the shapes chosen (core/trap-creator-zones.mjs), `spot` its discovery, its disarming and its rearming
- * (core/trap-creator-spot.mjs), `from` « new » or « copy » (core/trap-creator-source.mjs adds what it comes from). It starts as a complete trap (the ready-made « Simple trap »), so that every screen after the name can be
+ * (core/trap-creator-spot.mjs), `from` « new » or « copy » (core/trap-creator-source.mjs adds what it comes from), `move` what it does to the place of its victims (core/trap-moves.mjs). It starts as a complete trap (the ready-made « Simple trap »), so that every screen after the name can be
  * passed. `text`: the GM's own words (core/trap-creator-text.mjs), null when the trap's text is not to be touched.
  */
 import { setSimpleValue, simpleProblems } from "./simple-trap.mjs";
@@ -15,6 +15,7 @@ import { copiedSettings } from "./trap-creator-source.mjs";
 import { tidyWords } from "./trap-creator-text.mjs";
 import { chosenEffects, readEffects, setEffect, silentEffects, trapWithEffects } from "./trap-creator-effects.mjs";
 import { IMAGE_STATES, normalizeImages } from "./trap-images.mjs";
+import { moveProblem, movesVictims, normalizeMove, setMoveValue } from "./trap-moves.mjs";
 import { MODEL_VALUES, modelTrap } from "./simple-trap-model.mjs";
 
 export const CREATOR_STEPS = Object.freeze(["start", "look", "strike", "trigger", "hits", "spot", "images", "effects", "text", "check"]);
@@ -24,12 +25,12 @@ export const stepsOf = state => (state.edit ? CREATOR_STEPS.slice(1) : CREATOR_S
 
 /** A new trap. */
 export const startCreator = ({ name="", img="", folder=null }={}) => ({ from: "new", source: "", proposed: "", name: String(name ?? "").trim(), img, folder, first: img, values: { ...MODEL_VALUES },
-  images: normalizeImages(), effects: readEffects(), zones: startZones(), spot: startSpot(modelTrap()), text: "" });
+  images: normalizeImages(), effects: readEffects(), zones: startZones(), spot: startSpot(modelTrap()), move: normalizeMove(), text: "" });
 
 /** What the tokens of the trap chosen are born with (`prototypeToken.flags.darsh-loot.trap`). */
 export function chosenTrap(state) {
   if ( state.was ) return copiedSettings(state);
-  const trap = { ...trapWithSpot(trapWithZones(modelTrap(), state.zones), state.spot), ...(Object.values(state.images).some(Boolean) ? { images: state.images } : {}) };
+  const trap = { ...trapWithSpot(trapWithZones(modelTrap(), state.zones), state.spot), ...(Object.values(state.images).some(Boolean) ? { images: state.images } : {}), ...(movesVictims(state) ? { move: state.move } : {}) };
   return (chosenEffects(state.effects).length || silentEffects(state.effects).length) ? trapWithEffects(trap, state.effects) : trap;
 }
 
@@ -46,6 +47,10 @@ export const withoutSource = state => (state.was ? { ...setFrom(state, "new"), f
 export function setCreatorValue(state, field, value) {
   if ( (field === "name") || (field === "img") ) return { ...state, [field]: String(value ?? "") };
   if ( IMAGE_STATES.includes(field) ) return { ...state, images: normalizeImages({ ...state.images, [field]: value }) };
+  if ( field.startsWith("move.") ) {
+    const move = setMoveValue(state.move, field.slice(5), value);
+    return (move === state.move) ? state : { ...state, move };
+  }
   const effects = setEffect(state.effects, field, value);
   if ( effects ) return (effects === state.effects) ? state : { ...state, effects };
   if ( field === "text" ) {
@@ -75,10 +80,11 @@ export function stepProblem(step, state, ids) {
     const [field] = spotProblems(state.spot);
     return field ? { field, why: field } : null;
   }
-  if ( (step !== "strike") || state.sheet ) return null;
-  const problems = simpleProblems(state.values, ids);
-  const field = ["bonus", "ability", "dc", "formula", "type", "condition"].find(f => problems[f]);
-  return field ? { field, why: problems[field] } : null;
+  if ( step !== "strike" ) return null;
+  const far = moveProblem(state.move);
+  const problems = state.sheet ? {} : simpleProblems(state.values, ids, { moves: movesVictims(state) });
+  const field = ["kind", "bonus", "ability", "dc", "formula", "type", "condition"].find(f => problems[f]);
+  return field ? { field, why: problems[field] } : far ? { field: "move.feet", why: `move.${far}` } : null;
 }
 
 /** The first screen with something missing, or null: nothing is made while there is one. */
@@ -108,10 +114,18 @@ export const reachedStep = (state, seen, step) => seen >= stepsOf(state).indexOf
 
 /** How the blow is told: with what it gives (damage, a condition, both), for its kind. */
 function strikeWords({ kind, bonus, ability, dc, half, formula, type, condition }) {
+  if ( kind === "none" ) return { key: "Say.none", data: {} };
+  if ( !formula && !condition ) return { key: "Say.saveOnly", data: { ability, dc: Number(dc) } };
   const gives = (formula && condition) ? "both" : formula ? "damage" : "condition";
   const halved = (kind === "save") && half && !!formula;
   return { key: halved ? "Say.saveHalf" : `Say.${kind}`, data: { bonus: (Number(bonus) < 0) ? String(Number(bonus)) : `+${Number(bonus)}`, ability, dc: Number(dc) },
     gives: { key: `Gives.${gives}`, data: { formula, type, condition } } };
+}
+
+/** Where its victims go, and which ones (TRP-240). `kind`: null, its sheet's blow is not read. */
+function moveWords(move, kind) {
+  const all = !kind || ["damage", "none"].includes(kind) || ((kind === "save") && move.always);
+  return { key: all ? "Say.moves" : (kind === "save") ? "Say.movesFailed" : "Say.movesHit", data: {}, move };
 }
 
 /** Where one must step, and who is hit, for the shapes chosen. */
@@ -119,7 +133,7 @@ const zoneWords = ({ trigger, hits, kept }) => [{ single: "Say.trigger", tile: "
   { opener: "Say.opener", single: "Say.hitsCells", kept: (kept?.hits === "attack") ? "Say.hitsAttack" : "Say.hitsKept" }[hits.id] ?? "Say.hitsZone"];
 
 /**
- * The trap read aloud, in parts: `{ key, data, gives?, sure }`. `sure` is false while its screen was not reached: the window greys it.
+ * The trap read aloud, in parts: `{ key, data, gives?, move?, sure }`; the third is its blow. `sure` is false while its screen was not reached: the window greys it.
  * An ability, a damage type, a condition and a skill are dnd5e's ids: the window names them.
  * @param {object} state
  * @param {{ seen: number, ids: object }} now
@@ -132,6 +146,7 @@ export function sayTrap(state, { seen, ids }) {
     { key: whom, data: {}, sure: reached("hits") },
     state.sheet ? { key: state.sheet.length ? "Say.sheet" : "Say.sheetEmpty", data: { what: state.sheet[0], more: state.sheet.length - 1 }, sure: reached("strike") } :
     stepProblem("strike", state, ids) ? { key: "Say.missing", data: {}, sure: false } : { ...strikeWords(state.values), sure: reached("strike") },
+    ...((movesVictims(state) && !moveProblem(state.move)) ? [{ ...moveWords(state.move, state.sheet ? null : state.values.kind), sure: reached("strike") }] : []),
     ...saySpot(state.spot, reached("spot"))
   ];
 }

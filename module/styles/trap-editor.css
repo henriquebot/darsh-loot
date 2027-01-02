@@ -32,7 +32,10 @@
 .dlo-trap-editor .dlo-simple-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 4px; border-bottom: 1px solid var(--dlo-edge); }
 .dlo-trap-editor .dlo-simple-head button.icon { width: 24px; height: 24px; flex: 0 0 auto; }
 .dlo-trap-editor .dlo-simple-trap { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
-.dlo-trap-editor .dlo-simple-problem, .dlo-trap-editor .dlo-simple-shared { color: var(--dlo-warn); }
+.dlo-trap-editor .dlo-simple-problem, .dlo-trap-moves .hint.dlo-simple-problem, .dlo-trap-editor .dlo-simple-shared { color: var(--dlo-warn); }
+.dlo-trap-moves .form-group > label { line-height: 1.3; }
+.dlo-trap-moves .form-fields > select { flex: 1 1 0; min-width: 0; }
+.dlo-trap-moves .form-fields > span { flex: none; }
 .dlo-trap-editor .dlo-trap-sheet-row { display: flex; justify-content: flex-end; }
 .dlo-trap-editor .dlo-strike-summary { margin: 4px 0 0; padding-left: 18px; }
 
@@ -89,3 +92,8 @@
 
 /* TRP-153 — « Destructible »: its fields under the box. */
 .dlo-trap-editor .dlo-trap-body > [data-fold]:not([hidden]) { display: flex; flex-direction: column; gap: 6px; }
+/* TRP-255: where a trap teleports, its words then its buttons; on two lines when they do not fit. */
+.dlo-trap-arrival .form-fields { flex-wrap: wrap; justify-content: flex-end; }
+.dlo-trap-arrival .dlo-arrival-said { flex: 1 1 auto; }
+.dlo-trap-arrival .dlo-arrival-buttons { display: flex; flex: none; gap: 6px; }
+.dlo-trap-arrival .dlo-arrival-buttons button { width: auto; white-space: nowrap; }

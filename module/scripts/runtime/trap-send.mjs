@@ -1,0 +1,83 @@
+/**
+ * TRP-243 to TRP-259: one creature moved by a trap, through Foundry's own steps. Foundry, the engine or a module may hold a move back and
+ * make it again by itself, later, as another one (an Opportunity Attack to be settled first; a creature that takes off before it rises):
+ * what follows a move — the chat's line, the fall — is played when it really happens, never when it is only asked.
+ */
+import { loc, log } from "../shared.mjs";
+import { route } from "./router.mjs";
+import { tellGMs } from "./feedback.mjs";
+import { PLAYER_MS } from "./trap-verdict.mjs";
+
+/** A move not made at once: when the GMs are told (ms). It is watched for as long as somebody may have a window to answer. */
+const TOLD_MS = 3000;
+
+/** The moves a trap made, and the traps that took that creature in a row: it is not taken twice by the same one (`carriedBy`). */
+const carried = new Map();
+export const carriedBy = movement => carried.get(movement) ?? new Set();
+function carry(id, chain) {
+  carried.set(id, chain);
+  setTimeout(() => carried.delete(id), 10000);   // its entries were heard long before
+}
+
+/** Foundry's own steps: « fall » straight down; « displace » goes through walls and floors, at no cost. */
+export function stepsOf({ way, token, x, y, elevation, top, to, aside }) {
+  const level = (to.id !== token._source.level) ? { level: to.id } : {};
+  if ( way === "throw" ) return [{ action: "displace", elevation: top }, { action: "fall", elevation }];
+  return [(way === "fall") && !aside ? { action: "fall", elevation, ...level } : { action: "displace", x, y, elevation, ...level }];
+}
+
+const near = (a, b) => Math.abs(a - b) < 0.01;
+const there = ({ x, y, elevation, to, token }) => near(token._source.elevation, elevation) && (Math.hypot(token._source.x - x, token._source.y - y) < 1) && (token._source.level === to.id);
+
+/** The moves asked and not seen yet. */
+const watched = new Set();
+
+/** Those that only a « displace » makes: a GM's hand, or a walk, may end on the same square. */
+const JUMPS = new Set(["away", "lift"]);
+
+/**
+ * A move that was made: one of those waited for? Never one of a hand (mouse, keys, sheet, HUD, undo): what the engine or a module makes
+ * again is an "api" move. A fall only by a falling step, a teleport or a lift only by a displacement.
+ */
+function onMoveToken(token, movement) {
+  if ( movement.method !== "api" ) return;
+  for ( const watch of watched ) {
+    if ( watch.way.token !== token ) continue;
+    const { way } = watch, steps = movement.passed.waypoints;
+    watch.up ||= (way.way !== "throw") || steps.some(w => near(w.elevation, way.top));
+    const last = steps.at(-1)?.action, same = watch.falls ? (last === "fall") : (!JUMPS.has(way.way) || (last === "displace"));
+    if ( !watch.up || !same || !there(way) ) continue;
+    watched.delete(watch);
+    if ( movement.id !== watch.id ) carry(movement.id, watch.chain);
+    watch.made();
+  }
+}
+
+/**
+ * Moves one creature.
+ * @param {object} h        the trap
+ * @param {object} way      where it goes (runtime/trap-moves.mjs)
+ * @param {Set<string>} chain   the traps that already took it
+ * @param {(way: object) => void} late   what follows, when the move is made after the GMs were told it is held back
+ * @returns {Promise<object|null>}   the way once made; null: not yet, or never
+ */
+export async function send(h, way, chain, late) {
+  const { token, distance } = way, falls = ["fall", "throw"].includes(way.way);
+  if ( way.held && near(token._source.elevation, way.elevation) ) return way;
+  const id = foundry.utils.randomID(), watch = { id, way, chain: new Set([...chain, h.uuid]), falls: falls && !way.aside };
+  const made = new Promise(resolve => { watch.made = () => resolve(true); });
+  watched.add(watch);
+  carry(id, watch.chain);
+  let done = false;
+  try {
+    done = await token.move(stepsOf(way), { id, ...((way.way === "throw") ? {} : { animate: false }), ...(falls ? { dnd5e: { fall: { distance } } } : {}) });
+  } catch(err) { log.warn(`trap: ${token.name} was not moved:`, err.message); }
+  if ( done && there(way) ) { watched.delete(watch); return way; }
+  if ( await Promise.race([made, new Promise(resolve => setTimeout(() => resolve(false), TOLD_MS))]) ) return way;
+  tellGMs(loc("TrapMoves.Refused", { name: token.name }), { group: "trapMoves", key: `held ${token.uuid}` });
+  const gaveUp = setTimeout(() => watched.delete(watch), PLAYER_MS);
+  made.then(() => { clearTimeout(gaveUp); late(way); });
+  return null;
+}
+
+export const registerTrapSend = () => route("moveToken", "trap: a move held back is made", onMoveToken);

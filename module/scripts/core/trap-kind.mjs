@@ -7,6 +7,8 @@ import { PREFIX, fieldsFor } from "./trap-draft.mjs";
 const { token: TOKEN, prototype: PROTOTYPE } = PREFIX;
 /** The state of one trap: hidden or spotted. A prototype has these fields, never a kind's to decide. */
 const STATE = new Set(["enabled", "hidden.enabled", "hidden.found", "source.hidden.enabled", "source.hidden.found"]);
+/** TRP-246: a level or a place of one scene means nothing to the kind, which keeps « a given level » and « teleported », to be completed for each trap. */
+const OF_ONE_SCENE = new Set(["move.level", "move.place"]);
 /** The fields a premium trap's text gives (runtime/traps.mjs `applyTrapChecks`): one set by the GM, the four are. */
 const CHECKS = ["hidden.skill", "hidden.dc", "disarmDc", "failure"];
 
@@ -20,7 +22,7 @@ const fieldOf = path => (path.startsWith("source.hidden.") ? "source.hidden" : p
 export function kindChanges(changes) {
   const shared = fieldsFor("prototype");
   return Object.fromEntries(Object.entries(changes).filter(([k]) => k.startsWith(TOKEN)).map(([k, v]) => [k.slice(TOKEN.length), v])
-    .filter(([path]) => !STATE.has(path) && shared.has(fieldOf(path))));
+    .filter(([path]) => !STATE.has(path) && shared.has(fieldOf(path)) && !OF_ONE_SCENE.has(path)));
 }
 
 /** Those another trap of the kind takes: only what its carrier has (a chest has no smallest size). */

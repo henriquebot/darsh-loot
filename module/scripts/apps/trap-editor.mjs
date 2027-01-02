@@ -17,6 +17,7 @@ import { ZONES_ACTIONS } from "./trap-editor-zones.mjs";
 import { word } from "./trap-editor-words.mjs";
 import { STRIKE_ACTIONS, chooseActor, followActor, onDropActor } from "./trap-editor-strike.mjs";
 import { SIMPLE_ACTIONS, checkSimple, onSimpleChange, simpleUnsaved } from "./trap-editor-simple.mjs";
+import { MOVE_ACTIONS, checkMoves, onMoveChange } from "./trap-editor-moves.mjs";
 import { askScope } from "./trap-editor-scope.mjs";
 import { importTrapDialog, missingText } from "./trap-import-dialog.mjs";
 
@@ -66,6 +67,7 @@ export class TrapEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       areaOrient() { return orientShot(this); },   // TRP-165
       ...GROUP_ACTIONS,   // lot 4c: lock, trash
       ...FX_ACTIONS,
+      ...MOVE_ACTIONS,   // TRP-255: where it teleports
       ...SCENE_ACTIONS,   // TRP-133: edit the regions, edit the image
       ...ZONES_ACTIONS,   // TRP-206: the zones kept on the actor
       exportTrap: TrapEditor.#onExport,
@@ -75,7 +77,7 @@ export class TrapEditor extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static PARTS = {
     header: { template: `${TEMPLATES}/header.hbs` },
-    simple: { template: `${TEMPLATES}/simple.hbs`, templates: [`${TEMPLATES}/simple-trap.hbs`, `${TEMPLATES}/area.hbs`, `${TEMPLATES}/zones.hbs`, `${TEMPLATES}/fx.hbs`, `${TEMPLATES}/state.hbs`], scrollable: [""] },
+    simple: { template: `${TEMPLATES}/simple.hbs`, templates: [`${TEMPLATES}/simple-trap.hbs`, `${TEMPLATES}/area.hbs`, `${TEMPLATES}/zones.hbs`, `${TEMPLATES}/moves.hbs`, `${TEMPLATES}/fx.hbs`, `${TEMPLATES}/state.hbs`], scrollable: [""] },
     advanced: { template: `${TEMPLATES}/advanced.hbs`, templates: [`${TEMPLATES}/element.hbs`, `${TEMPLATES}/detect.hbs`, `${TEMPLATES}/goes-off.hbs`, `${TEMPLATES}/tools.hbs`], scrollable: [""] },
     footer: { template: `${TEMPLATES}/footer.hbs` }
   };
@@ -131,6 +133,7 @@ export class TrapEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     const el = event.target.closest?.("[data-draft]");
     if ( !el ) return;
     const path = el.dataset.draft;
+    if ( path.startsWith("move.") ) return onMoveChange(this, el);   // TRP-239
     const value = (el.type === "checkbox") ? el.checked : el.value;
     if ( !this.#checkNumber(el, (path === "spotDc") ? "hidden.dc" : path, value) ) return;
     if ( path === "spotDc" ) this.draft = setSpotDc(this.draft, value);
@@ -267,6 +270,7 @@ export class TrapEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       return;
     }
     if ( this.saving ) return;   // a second click while a question is open or while the first one writes
+    if ( !checkMoves(this) ) return;   // TRP-254
     const simple = checkSimple(this, this.draft.label || defaultName(this.carrier));   // TRP-117
     this.saving = true;
     let check = null, scope = null, saved = false;

@@ -34,6 +34,8 @@ import { registerHighlight } from "./runtime/highlight.mjs";
 import { registerTrapsInit, registerTraps, gmFire, resolveTrap } from "./runtime/traps.mjs";
 import { registerHazards } from "./runtime/hazards.mjs";
 import { registerTrapRounds } from "./runtime/trap-rounds.mjs";
+import { registerTrapMoves } from "./runtime/trap-moves.mjs";
+import { registerTrapArrival } from "./runtime/trap-arrival.mjs";
 import { registerTrapEntryInit, registerTrapEntry } from "./runtime/trap-entry.mjs";
 import { createTrap } from "./runtime/trap-create.mjs";
 import { registerTrapGroups } from "./runtime/trap-groups.mjs";
@@ -178,6 +180,8 @@ Hooks.once("ready", () => {
   registerTrapTokenLook();
   registerTraps();
   registerTrapRounds();   // TRP-159
+  registerTrapMoves();   // TRP-239
+  registerTrapArrival();   // TRP-255
   registerTrapEntry();   // lot 4: « Trapped » + « Trap… » in the door and token windows (before the ambience image section)
   registerHandout();
   registerFreeMode();   // lot 6: the scene's free mode field

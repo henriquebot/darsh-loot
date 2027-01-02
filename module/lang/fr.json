@@ -2041,7 +2041,8 @@
         "animation": "Animation au déclenchement",
         "sound": "Son au déclenchement",
         "enabled": "Piégé",
-        "area": "Zone d'effet"
+        "area": "Zone d'effet",
+        "move": "Déplacement de la victime"
       },
       "DoneName": "Piège « {name} » exporté. Son acteur « {actor} » a été fait dans ce monde : le fichier n'en garde que le nom, le piège sera à choisir dans la fenêtre à l'import.",
       "Warn": "Si vous l'avez fait à partir d'un contenu premium, ne partagez pas ce fichier.",
@@ -2406,7 +2407,8 @@
       "Kind": {
         "attack": "Jet d'attaque",
         "save": "Jet de sauvegarde",
-        "damage": "Dégâts seulement"
+        "damage": "Dégâts seulement",
+        "none": "Aucun dégât"
       },
       "Bonus": "Bonus pour toucher",
       "BonusHint": "Ajouté tel quel au d20 : 8 donne toujours +8.",
@@ -2438,8 +2440,116 @@
         "ac": "Écrivez un nombre entier, de {min} à {max}.",
         "hp": "Écrivez un nombre entier, de {min} à {max}.",
         "noDamage": "Écrivez les dégâts. Exemple : 1d4 + 1.",
-        "nothing": "Donnez des dégâts, un état, ou les deux."
+        "nothing": "Donnez des dégâts, un état, ou les deux.",
+        "useless": "Ce piège ne fait rien : choisissez un autre type d'effet, ou un déplacement sous « Et aussi »."
       }
+    },
+    "TrapMoves": {
+      "Legend": "Et aussi",
+      "Move": "Déplacer la victime",
+      "Dir": {
+        "none": "Non",
+        "down": "La faire tomber",
+        "up": "La faire monter",
+        "away": "La téléporter"
+      },
+      "HowFar": "Jusqu'où",
+      "Distance": "Distance",
+      "Goal": {
+        "feet": "D'une distance",
+        "below": "Jusqu'au niveau en dessous",
+        "above": "Jusqu'au niveau au-dessus",
+        "level": "Jusqu'au niveau : {name}",
+        "toChoose": "Jusqu'à un niveau : à compléter"
+      },
+      "FallHint": "Les dégâts de chute s'ajoutent tout seuls : ne les comptez pas dans ceux du piège.",
+      "ThrownHint": "La victime est projetée en l'air, puis retombe aussitôt. Une créature qui vole reste en haut.",
+      "LiftedHint": "La victime est posée sur le sol de ce niveau, sans dégâts.",
+      "Counted": "Chute déjà comptée dans ses dégâts",
+      "CountedHint": "Aucun jet de chute : la victime descend et se retrouve à terre si le piège l'a blessée.",
+      "Always": "Même si la sauvegarde est réussie",
+      "Fix": "Déplacement de la victime : {why}",
+      "Problem": {
+        "feet": "écrivez une distance, plus grande que 0.",
+        "level": "choisissez un niveau de cette scène.",
+        "noBelow": "il n'y a aucun niveau sous ce piège.",
+        "noAbove": "il n'y a aucun niveau au-dessus de ce piège.",
+        "notLower": "ce niveau n'est pas plus bas que le piège.",
+        "notHigher": "ce niveau n'est pas plus haut que le piège.",
+        "arrival": "choisissez l'arrivée sur la scène. Sans elle, le piège ne téléporte personne."
+      },
+      "What": {
+        "downFeet": "la victime tombe de {distance}",
+        "downBelow": "la victime tombe au niveau en dessous",
+        "downLevel": "la victime tombe à un niveau choisi sur la scène",
+        "upFeet": "la victime est projetée à {distance} de haut",
+        "upAbove": "la victime monte au niveau au-dessus",
+        "upLevel": "la victime monte à un niveau choisi sur la scène",
+        "away": "la victime est téléportée à un endroit choisi sur la scène"
+      },
+      "Who": {
+        "Title": "Qui est déplacé ?",
+        "Text": "Le résultat des jets de « {name} » n'est pas connu. Cochez les créatures prises par le piège.",
+        "Move": "Déplacer",
+        "Nobody": "Personne"
+      },
+      "Said": {
+        "fall": "{name} tombe de {distance}.",
+        "throw": "Le piège projette {name} en l'air : chute de {distance}.",
+        "lift": "Le piège emporte {name} vers le haut.",
+        "rise": "Le piège projette {name} à {distance} de haut.",
+        "away": "{name} disparaît."
+      },
+      "Where": {
+        "held": "{name} garde la hauteur du sol : sous cette fosse, la scène a un autre niveau, et rien ne retiendrait le jeton à cette profondeur.",
+        "level": "{name} est maintenant au niveau « {level} ».",
+        "aside": "Sa place était prise : {name} arrive sur la case libre la plus proche.",
+        "away": "{name} réapparaît à l'arrivée du piège."
+      },
+      "Stays": {
+        "flies": "{name} vole : la chute ne l'entraîne pas.",
+        "noBelow": "{name} reste sur place : aucun sol plus bas.",
+        "noAbove": "{name} reste sur place : aucun niveau au-dessus.",
+        "notLower": "{name} reste sur place : ce niveau n'est pas plus bas.",
+        "notHigher": "{name} reste sur place : ce niveau n'est pas plus haut.",
+        "ceiling": "{name} reste sur place : le plafond est trop bas.",
+        "noPlace": "{name} reste sur place : aucune case libre à l'arrivée, à {distance} à la ronde.",
+        "already": "{name} est déjà à l'arrivée du piège."
+      },
+      "LevelGone": "{trap} : le niveau d'arrivée n'est pas sur cette scène. Personne n'est déplacé : choisissez-le dans les réglages du piège.",
+      "NoDistance": "{trap} : aucune distance n'est réglée. Personne n'est déplacé.",
+      "NoWay": "{trap} ne déplacera personne ici : {why}",
+      "ChooseLevel": "{trap} : déplacement à compléter. Choisissez le niveau d'arrivée dans les réglages du piège, sous « Et aussi ».",
+      "Refused": "{name} n'a pas bougé : quelque chose retient ou empêche son déplacement (attaque d'opportunité, autre module…). S'il se fait plus tard, la suite sera jouée.",
+      "RollFall": "{name} tombe de {distance} sur une scène que vous ne regardez pas : lancez vous-même ses dégâts de chute.",
+      "Failed": "{trap} : ses victimes n'ont pas été déplacées. Le détail est dans la console (F12).",
+      "Arrival": "Arrivée",
+      "Choose": "Choisir l'arrivée…",
+      "Show": "Montrer",
+      "Change": "Changer…",
+      "Chosen": {
+        "square": "case choisie",
+        "zone": "zone choisie",
+        "onLevel": "{what}, niveau « {level} »"
+      },
+      "ArrivalHint": "Chaque créature se pose sur une case libre : à l'endroit choisi, ou tout près s'il est pris.",
+      "ArrivalLater": "L'arrivée se choisit sur la scène, une fois le piège posé.",
+      "ToComplete": "Déplacement à compléter",
+      "Pick": {
+        "Ask": "{name} : cliquez sur la case d'arrivée, ou tracez une zone.",
+        "AskLater": "{name} : cliquez sur la case d'arrivée des victimes, ou tracez une zone.",
+        "Later": "Plus tard",
+        "Cancel": "Annuler",
+        "Done": "{name} : arrivée choisie.",
+        "outside": "Cet endroit est hors de la scène.",
+        "wall": "Un mur traverse cette case : aucune créature n'y tient.",
+        "noFloor": "Il n'y a pas de sol ici, à ce niveau."
+      },
+      "NoArrival": "{trap} : aucune arrivée n'est choisie sur cette scène. Personne n'est téléporté.",
+      "ChooseArrival": "{trap} : déplacement à compléter. Choisissez l'arrivée par le menu du piège, ou dans ses réglages, sous « Et aussi ».",
+      "KindToComplete": "Déplacement à compléter sur d'autres pièges de ce type : {traps}. Choisissez leur arrivée ou leur niveau dans leurs réglages, sous « Et aussi ».",
+      "OnScene": "{trap} (scène « {scene} »)",
+      "PitHint": "Cette scène a un niveau plus bas. Si la distance ne l'atteint pas, la victime subit la chute, mais son jeton garde la hauteur du sol et peut repartir librement : pour un vrai trou, choisissez un niveau."
     },
     "TrapToken": {
       "KeyToken": "jeton du piège",
@@ -2643,7 +2753,8 @@
         "Lead": "Choisissez comment il frappe, puis ses chiffres.",
         "attack": "Le piège lance un d20 contre la CA.",
         "save": "La victime lance un d20 contre un DD.",
-        "damage": "Aucun jet : les dégâts tombent."
+        "damage": "Aucun jet : les dégâts tombent.",
+        "none": "Ni jet ni dégâts : il déplace sa victime."
       },
       "Trigger": {
         "Ask": "Où faut-il marcher pour le déclencher ?",
@@ -2737,7 +2848,12 @@
         "sheet": "{what}.",
         "sheetMore": "{what}. Le reste est sur sa fiche.",
         "sheetEmpty": "Sa fiche ne lance rien.",
-        "disarmArcana": "Arcanes DD {dc} pour le désamorcer."
+        "disarmArcana": "Arcanes DD {dc} pour le désamorcer.",
+        "none": "ni jet, ni dégâts.",
+        "saveOnly": "sauvegarde de {ability} DD {dc}.",
+        "moves": "De plus, {move}.",
+        "movesFailed": "Si la sauvegarde échoue, {move}.",
+        "movesHit": "Si l'attaque touche, {move}."
       },
       "Gives": {
         "damage": "{formula} dégâts ({type})",

@@ -15,3 +15,6 @@ export function feetToSceneUnits(feet, units) {
   if ( METRIC_UNITS.has(u) ) return feet * 0.3;
   return feet;
 }
+
+/** The reverse: a distance typed in the scene's units, in feet. */
+export const sceneUnitsToFeet = (n, units) => Math.round((n / feetToSceneUnits(1, units)) * 1e4) / 1e4;

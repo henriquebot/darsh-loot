@@ -20,6 +20,7 @@ import { TRAP_DEFAULTS, SIZES } from "../core/traps.mjs";
 import { disarmCheckChoices } from "../core/trap-disarm.mjs";
 import { FX_MODES, normalizeFx } from "../core/trap-fx.mjs";
 import { normalizeOnTrap } from "../core/trap-effects.mjs";
+import { MOVE_DIRS } from "../core/trap-moves.mjs";
 
 export const TRAP_ZONE = `${MODULE_ID}.trap`;
 export const TRAP_RELAY = `${MODULE_ID}.trapTrigger`;
@@ -93,6 +94,7 @@ export class TrapZoneType extends foundry.data.regionBehaviors.RegionBehaviorTyp
       // Lot 4c (TRP-70): the animation and the sound when it goes off (core/trap-fx.mjs).
       animation: fxField(),
       sound: fxField({ sound: true }),
+      move: moveField(),   // TRP-239
       // The « once per turn » memory (core/hazards.mjs) `{ turn, ids }`: an object field, so no form shows it.
       hazardHits: new fields.ObjectField({ initial: () => ({ turn: "", ids: [] }) }),
       hidden
@@ -137,6 +139,19 @@ function fxField({ sound=false }={}) {
   });
 }
 
+/** TRP-239: its victims fall, are raised or teleported (core/trap-moves.mjs). */
+function moveField() {
+  return new fields.SchemaField({
+    dir: new fields.StringField({ required: true, blank: false, initial: "none", choices: [...MOVE_DIRS] }),
+    to: new fields.StringField({ required: true, blank: false, initial: "feet", choices: ["feet", "below", "above", "level"] }),
+    level: new fields.StringField({ required: true, blank: true, initial: "" }),
+    feet: new fields.NumberField({ required: false, nullable: true, min: 0, initial: null }),
+    place: new fields.ObjectField({ required: false, nullable: true, initial: null }),
+    always: new fields.BooleanField({ initial: false }),
+    counted: new fields.BooleanField({ required: false, nullable: true, initial: null })
+  });
+}
+
 export function trapField() {
   const d = TRAP_DEFAULTS;
   const hidden = hiddenField();
@@ -170,6 +185,7 @@ export function trapField() {
     linked: new fields.BooleanField({ initial: d.linked }),   // lot 3b (TRP-08)
     animation: fxField(),   // lot 4c (TRP-70)
     sound: fxField({ sound: true }),
+    move: moveField(),   // TRP-239
     // Lot 5 (TRP-42): a trap just made by a GM's gesture is out of play until its window's first « Save » (adapter/trapped.mjs
     // `trapMasked`); the container itself stays as it is (its own « out of play » is its region's, OBJ-30).
     masked: new fields.BooleanField({ initial: false })

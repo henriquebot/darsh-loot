@@ -50,6 +50,9 @@ import { trapConfigClass } from "../apps/trap-config.mjs";
 import { openTrapEditor } from "./trap-editor.mjs";
 import { trapActivity, tellNothingToPlay } from "./trap-ready.mjs";
 import { closeLid } from "./trap-lid.mjs";
+import { trapMovement } from "./trap-moves.mjs";
+import { carriedBy } from "./trap-send.mjs";
+import { arrivalEntries } from "./trap-arrival.mjs";
 import { releaseEntries, requestRelease } from "./trap-release.mjs";
 import { startRun, trapPlaying, givePass, usePass, holdsClosed } from "./trap-playing.mjs";
 import { CONTAINER_TYPE } from "../adapter/container-behavior.mjs";
@@ -104,9 +107,10 @@ const effectRegionOf = h => h.effectRegion ?? null;
  * Surprised (TRP-151, TRP-166, TRP-172). True once it has gone off.
  * `gm`: set off by hand by a GM, not by a creature; `choice`: what that GM chose (`{ targets, favour }`, see `resolveTrap`),
  * or whom the trap strikes at its own turn (`{ targets }`, runtime/trap-rounds.mjs).
+ * `chain` (TRP-258): the traps whose movements brought the creature here.
  * `onFired` (TRP-113): called as soon as it is certain the trap goes off, before it is played.
  */
-export async function fireTrap(target, triggerer=null, { gm=false, entered=false, choice=null, onFired=null }={}) {
+export async function fireTrap(target, triggerer=null, { gm=false, entered=false, choice=null, onFired=null, chain }={}) {
   const h = asHandle(target);
   if ( !h || (trapMasked(h) && !gm) ) return false;   // Lot 1a: masked, only the GM's own « Fire » sets it off.
   if ( isHazard(h.trap) ) return hazardStrike(h, triggerer, { gm, favour: choice?.favour ?? null });   // Lot 3d: no pause, no combat, only the creature (TRP-55)
@@ -123,7 +127,7 @@ export async function fireTrap(target, triggerer=null, { gm=false, entered=false
     givePass(h, triggerer);
     if ( !stays ) over = showStrike(h);   // TRP-211
     onFired?.();
-    return await resolveTrap(h, triggerer, { ...choice, gm, entered });
+    return await resolveTrap(h, triggerer, { ...choice, gm, entered, chain });
   } catch(err) {
     log.warn("trap:", err.message);
     return false;
@@ -142,29 +146,45 @@ export async function fireTrap(target, triggerer=null, { gm=false, entered=false
  * @param {"advantage"|"disadvantage"|null} [choice.favour]   on the trap's attack roll (TRP-172)
  * @param {boolean} [choice.gm]   set off by hand: with nobody to strike, the chat's line is all there is (TRP-172)
  * @param {boolean} [choice.entered]   the triggerer set it off by stepping on its trigger
+ * @param {Set<string>} [choice.chain]   the traps that brought the creature here, one after the other
  */
-export async function resolveTrap(h, triggerer, { targets: chosen=null, favour=null, gm=false, entered=false }={}) {
+export async function resolveTrap(h, triggerer, { targets: chosen=null, favour=null, gm=false, entered=false, chain }={}) {
   const scene = h.scene;
   const area = layAttackArea(h, triggerer);
   const targets = chosen ?? area?.targets ?? trapTargets(h, triggerer, { entered });
   if ( area ) flashAttackArea(area.region);
   const { activity, reason } = await trapActivity(h, targets);
-  if ( !activity ) { tellNothingToPlay(h, reason); return false; }   // TRP-111: it went off all the same, the GMs know why nothing rolls
-  log.info(`trap ${h.name || h.kind}: ${activity.name || activity.item.name} on ${targets.map(t => t.name).join(", ") || "nobody"}`
-    + (triggerer ? ` (triggered by ${triggerer.name})` : "") + (favour ? ` — ${favour} on its attack` : ""));
-  // Public hook: an animation module can play the trap (BLFX plays nothing without a source token, and the trap actor has
-  // none). Who listens is not known. `behavior`: the behaviour (area or container), null for a door (`wall`).
-  Hooks.callAll(TRAP_FIRED_HOOK, { behavior: h.wall ? null : h.doc, region: h.triggerRegion ?? h.region, effectRegion: effectRegionOf(h),
-    attackRegion: area?.region ?? null, source: h.source.doc,
-    actor: activity.actor, activity, triggerer, targets, kind: h.kind, wall: h.wall, token: h.token ?? null, ...trapFx(h) });
-  if ( !targets.length ) await tellNobody(h);   // TRP-172, TRP-197: whatever set it off
-  if ( targets.length || playsOnNobody(activity.type, gm) ) await useOnTargets(activity, scene, targets, targetModes(favour, activity.type, targets.map(t => t.uuid)), h);
-  return true;
+  const movement = trapMovement(h);   // TRP-240
+  try {
+    if ( activity ) return await strike();
+    // TRP-111: it went off all the same, the GMs know why nothing rolls — unless it was made to move its victims and nothing else.
+    if ( !movement || (reason === "gone") ) tellNothingToPlay(h, reason);
+    if ( movement && !targets.length ) await tellNobody(h);
+    await movement?.play(targets, { chain });
+    return !!movement;
+  } catch(err) { movement?.end(); throw err; }
+
+  async function strike() {
+    let origin = null;
+    log.info(`trap ${h.name || h.kind}: ${activity.name || activity.item.name} on ${targets.map(t => t.name).join(", ") || "nobody"}`
+      + (triggerer ? ` (triggered by ${triggerer.name})` : "") + (favour ? ` — ${favour} on its attack` : ""));
+    // Public hook: an animation module can play the trap (BLFX plays nothing without a source token, and the trap actor has
+    // none). Who listens is not known. `behavior`: the behaviour (area or container), null for a door (`wall`).
+    Hooks.callAll(TRAP_FIRED_HOOK, { behavior: h.wall ? null : h.doc, region: h.triggerRegion ?? h.region, effectRegion: effectRegionOf(h),
+      attackRegion: area?.region ?? null, source: h.source.doc,
+      actor: activity.actor, activity, triggerer, targets, kind: h.kind, wall: h.wall, token: h.token ?? null, ...trapFx(h) });
+    if ( !targets.length ) await tellNobody(h);   // TRP-172, TRP-197: whatever set it off
+    if ( targets.length || playsOnNobody(activity.type, gm) ) origin = await useOnTargets(activity, scene, targets, targetModes(favour, activity.type, targets.map(t => t.uuid)), h);
+    // Not waited for: a player's save may take minutes, and the trap has gone off. It can go off again, and holds nothing closed.
+    movement?.play(targets, { activity, origin, chain });
+    return true;
+  }
 }
 
 /**
  * The activity used by the GM on these targets: dnd5e reads the user's targets at the time of use, so they must
  * be designated, on the scene viewed by the GM. Their previous targets are given back. `given`: each target's mode (core/trap-by-hand.mjs).
+ * Gives the id of the use's message, null when it was not used.
  */
 async function useOnTargets(activity, scene, targets, given, h) {
   if ( canvas.scene !== scene ) log.warn("trap: the GM is not viewing the trap's scene, the activity goes off without targets");
@@ -174,8 +194,9 @@ async function useOnTargets(activity, scene, targets, given, h) {
   try {
     // Without a template: the effect area is ours. A DMG 2024 trap declares one (the Fire-breathing Statue: a
     // 15 ft cone) that dnd5e would have placed with the mouse (activity/mixin.mjs:449-451, `create.measuredTemplate`).
-    await activity.use({ ...engineUsageConfig(), consume: false, create: { measuredTemplate: false } }, { configure: false },
+    const used = await activity.use({ ...engineUsageConfig(), consume: false, create: { measuredTemplate: false } }, { configure: false },
       markTrapCard(withoutAttacker(engineGivenTargetsMessage(given), activity, h.token), activity, publicOwnName(h)));   // TRP-171
+    return used?.message?.id ?? null;
   } finally {
     if ( viewed ) canvas.tokens.setTargets(before.filter(id => canvas.tokens.get(id)), { mode: "replace" });
   }
@@ -201,9 +222,12 @@ function entered(h, event, carrier) {
   const token = event.data?.token;
   // An object does not set it off; a lever's click-only trap neither (step 13); height and size (adapter/trap-reach.mjs, shared with hazards).
   if ( !setsOff(h, token) || !armedNow(h) ) return;
+  // TRP-258: a creature this very trap has just moved comes back on it: it is not taken twice, or it would never end.
+  const chain = carriedBy(event.data.movement?.id);
+  if ( chain.has(h.uuid) ) return;
   onArrival(event, { stops: !isHazard(h.trap), play: () => {
     const now = trapHandle(carrier);
-    return armedNow(now) ? fireTrap(now, token, { entered: true }) : false;   // another creature arrived first, disarmed, out of play
+    return armedNow(now) ? fireTrap(now, token, { entered: true, chain }) : false;   // another creature arrived first, disarmed, out of play
   } });
 }
 
@@ -521,7 +545,7 @@ export function gmTrapEntries(target) {
   if ( isTokenTrap(h) ) {   // TRP-146
     const list = trapTokenEntries(h, { fire: gmFire, reset: resetTrap, settings: t => openTrapEditor(t.doc) });
     const at = list.findIndex(entry => entry.icon === SETTINGS_ICON);
-    list.splice((at < 0) ? list.length : at, 0, ...quickZonesEntries(h));   // TRP-228: just before « Settings »
+    list.splice((at < 0) ? list.length : at, 0, ...quickZonesEntries(h), ...arrivalEntries(h));   // TRP-228: just before « Settings »
     return inMenu(list);
   }
   const entries = [
@@ -536,7 +560,7 @@ export function gmTrapEntries(target) {
     : { icon: "fa-solid fa-eye", label: loc("TrapMenu.Reveal"), run: () => h.update({ "hidden.found": true, "source.hidden.found": true }) });
   // TRP-111: out of play because no trap is chosen — the entry says so.
   const idle = trapMasked(h) && !h.trap.actor;
-  entries.push(...quickZonesEntries(h), { icon: SETTINGS_ICON, label: loc(idle ? "TrapMenu.ConfigureNoTrap" : "TrapMenu.Configure"), run: () => openTrapEditor(h.doc) });   // lot 4: the single trap window
+  entries.push(...quickZonesEntries(h), ...arrivalEntries(h), { icon: SETTINGS_ICON, label: loc(idle ? "TrapMenu.ConfigureNoTrap" : "TrapMenu.Configure"), run: () => openTrapEditor(h.doc) });   // lot 4: the single trap window
   entries.push(...trapGroupEntries(h));   // lot 3a: mask the group, delete the whole trap (runtime/trap-mask.mjs)
   return inMenu(entries);
 }

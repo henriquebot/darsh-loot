@@ -16,13 +16,14 @@ import { volumeOf } from "../core/trap-fx.mjs";
 import { Listening, effectStart, isSound, keepEffects, layEffects, levelSaid } from "./trap-creator-effects.mjs";
 import { ART } from "./trap-creator-images.mjs";
 import { creatorContext } from "./trap-creator-context.mjs";
+import { followDamage, typedFeet, worldUnits } from "./trap-moves-form.mjs";
 
 const { ApplicationV2, DialogV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const TEMPLATES = `modules/${MODULE_ID}/templates/trap-creator`;
 /** What follows each keystroke: everything but the screen being typed in. */
 const AROUND = ["steps", "side", "footer"];
 /** Changing these changes what the screen itself shows. */
-const REDRAWS = new Set(["from", "kind", "img", "sprung", "disarmed", "destroyed", "condition", "trigger", "triggerLength", "triggerTurn", "hits", "hitsLength", "hitsTurn", "hidden", "rearm", "trapVisual", "trapSound", "zoneVisual", "zoneSound", "loop"]);
+const REDRAWS = new Set(["from", "kind", "img", "sprung", "disarmed", "destroyed", "condition", "trigger", "triggerLength", "triggerTurn", "hits", "hitsLength", "hitsTurn", "hidden", "rearm", "trapVisual", "trapSound", "zoneVisual", "zoneSound", "loop", "move.dir", "move.goal", "move.counted"]);
 
 export class TrapCreator extends HandlebarsApplicationMixin(ApplicationV2) {
   /**
@@ -58,7 +59,7 @@ export class TrapCreator extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static PARTS = {
     steps: { template: `${TEMPLATES}/steps.hbs` },
-    main: { template: `${TEMPLATES}/main.hbs`, scrollable: [""] },
+    main: { template: `${TEMPLATES}/main.hbs`, templates: [`modules/${MODULE_ID}/templates/trap-editor/moves.hbs`], scrollable: [""] },
     side: { template: `${TEMPLATES}/side.hbs`, scrollable: [""] },
     footer: { template: `${TEMPLATES}/footer.hbs` }
   };
@@ -133,7 +134,8 @@ export class TrapCreator extends HandlebarsApplicationMixin(ApplicationV2) {
   #onInput(el) {
     if ( el.closest("prose-mirror") ) return this.#readText();
     if ( !el.name ) return;
-    this.#set(el.name, (el.type === "checkbox") ? el.checked : el.value);
+    this.#set(el.name, (el.type === "checkbox") ? el.checked : (el.name === "move.feet") ? typedFeet(el.value, worldUnits()) : el.value);
+    if ( el.name === "formula" ) followDamage(this.element, !!this.draft.values.formula);
     if ( el.type !== "range" ) return;
     el.nextElementSibling.value = levelSaid(el.name, el.value);
     const differ = el.closest("label").nextElementSibling;

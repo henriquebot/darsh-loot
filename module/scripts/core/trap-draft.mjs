@@ -23,6 +23,7 @@ import { effectOnOf } from "./trap-token.mjs";
 import { normalizeFx, FX_MODES } from "./trap-fx.mjs";
 import { PAUSE } from "./trap-breath.mjs";
 import { shotDirection } from "./trap-attack-area.mjs";
+import { MOVE_BOUNDS, MOVE_KEYS, setMoveValue } from "./trap-moves.mjs";
 
 export { normalizeFx };
 
@@ -46,7 +47,7 @@ const HIDDEN_KEYS = ["enabled", "skill", "dc", "passive", "radius", "found", "te
 /* -------------------------------------------- */
 
 const COMMON = ["activity", "initiative", "hidden", "source.likeTrigger", "source.hidden", "rearm", "delay", "disarmDc", "disarmCheck", "failure",
-  "animation", "sound"];   // lot 4c (TRP-70): « Automatic », « None » or a chosen file
+  "move", "animation", "sound"];   // TRP-239; lot 4c (TRP-70): « Automatic », « None » or a chosen file
 const STATE = ["armed", "disarmed", "triggeredAt"];
 /** `minSize`: only what one steps on; a door or a container opened goes off for any size, a value stored earlier stays unread (TRP-22). */
 const BY_KIND = {
@@ -60,7 +61,7 @@ const BY_KIND = {
  * What a hazard (lot 3d) does not have: nothing to discover, no initiative, nothing to rearm — and one area only, struck by any size
  * (runtime/hazards.mjs forces `triggerRegion: null`, `minSize: "tiny"`).
  */
-const NOT_HAZARD = new Set(["hidden", "source.likeTrigger", "source.hidden", "initiative", "rearm", "delay", "triggerRegion", "minSize"]);
+const NOT_HAZARD = new Set(["hidden", "source.likeTrigger", "source.hidden", "initiative", "rearm", "delay", "triggerRegion", "minSize", "move"]);
 
 /**
  * The settings the window shows for this carrier (NOTES.md §2 is the checklist).
@@ -134,6 +135,7 @@ export function toDraft(kind, raw={}, { handout=null, enabled=false }={}) {
     disarmDc: t.disarmDc,
     disarmCheck: t.disarmCheck,   // lot 3e: thieves' tools or Arcana
     failure: t.failure,
+    move: t.move,   // TRP-239
     disarmed: t.disarmed,
     animation: normalizeFx(raw.animation),
     sound: normalizeFx(raw.sound),
@@ -156,6 +158,7 @@ function writtenPaths(kind, variant) {
   for ( const key of shown ) {
     if ( key === "triggeredAt" ) continue;
     if ( (key === "hidden") || (key === "source.hidden") ) out.push(...HIDDEN_KEYS.map(k => `${key}.${k}`));
+    else if ( key === "move" ) out.push(...MOVE_KEYS.map(k => `move.${k}`));
     else if ( key === "handout" ) out.push("handout.src", "handout.caption");
     else if ( FX.has(key) ) out.push(`${key}.mode`, `${key}.src`, ...((key === "sound") ? ["sound.volume"] : []));
     else out.push(key);
@@ -222,7 +225,7 @@ const DC = Object.freeze({ min: 1, max: 40, integer: true });
 const RANGE = Object.freeze({ min: 0, max: 120 });
 const BOUNDS = Object.freeze({ initiative: DC, disarmDc: DC, height: { min: 0 }, delay: { min: 0 },
   "hidden.dc": DC, "hidden.passive": RANGE, "hidden.radius": RANGE, "source.hidden.dc": DC, "source.hidden.passive": RANGE,
-  "source.hidden.radius": RANGE });
+  "source.hidden.radius": RANGE, "move.feet": { min: Number.MIN_VALUE, max: MOVE_BOUNDS.max } });
 
 /**
  * What is wrong with a value typed in a number field, or null when it fits (empty: kept as it was, not an error).
@@ -248,6 +251,7 @@ const UUIDS = new Set(["actor", "triggerRegion", "source.uuid", "effectRegion"])
  */
 export function setDraftValue(draft, path, value) {
   if ( path === "sound.volume" ) return { ...draft, sound: normalizeFx({ ...draft.sound, volume: Number(value) / 100 }) };   // TRP-227: absent from one never touched
+  if ( path.startsWith("move.") ) return { ...draft, move: setMoveValue(draft.move, path.slice(5), value) };   // TRP-239
   if ( (path === "kind") || (path === "variant") || (getPath(draft, path) === undefined && !UUIDS.has(path)) ) return draft;
   let v = value;
   if ( (path === "disarmDc") && ((value === "") || (value === null)) ) v = null;   // TRP-176
@@ -326,6 +330,7 @@ export function prototypeSystem(raw) {
     const holder = keys.reduce((o, k) => (o[k] ??= {}), out);
     holder[last] = structuredClone(getPath(draft, key));
   }
+  Object.assign(out.move, { level: "", place: null });   // one scene's
   // A prototype's « found » marks are never a new trap's: it starts undiscovered.
   if ( out.hidden ) out.hidden.found = false;
   if ( out.source?.hidden ) out.source.hidden.found = false;

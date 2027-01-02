@@ -2041,7 +2041,8 @@
         "animation": "Animation when it goes off",
         "sound": "Sound when it goes off",
         "enabled": "Trapped",
-        "area": "Effect area"
+        "area": "Effect area",
+        "move": "Movement of the victim"
       },
       "DoneName": "Trap « {name} » exported. Its actor « {actor} » was made in this world: the file holds only its name, the trap is to be chosen in the window on import.",
       "Warn": "If you made it from premium content, do not share this file.",
@@ -2406,7 +2407,8 @@
       "Kind": {
         "attack": "Attack roll",
         "save": "Saving throw",
-        "damage": "Damage only"
+        "damage": "Damage only",
+        "none": "No damage"
       },
       "Bonus": "Bonus to hit",
       "BonusHint": "Added to the d20 as it is: 8 is always +8.",
@@ -2438,8 +2440,116 @@
         "ac": "Write a whole number, from {min} to {max}.",
         "hp": "Write a whole number, from {min} to {max}.",
         "noDamage": "Write the damage. Example: 1d4 + 1.",
-        "nothing": "Give damage, a condition, or both."
+        "nothing": "Give damage, a condition, or both.",
+        "useless": "This trap does nothing: choose another type of effect, or a movement under \"And also\"."
       }
+    },
+    "TrapMoves": {
+      "Legend": "And also",
+      "Move": "Move the victim",
+      "Dir": {
+        "none": "No",
+        "down": "Make it fall",
+        "up": "Raise it",
+        "away": "Teleport it"
+      },
+      "HowFar": "How far",
+      "Distance": "Distance",
+      "Goal": {
+        "feet": "By a distance",
+        "below": "To the level below",
+        "above": "To the level above",
+        "level": "To the level: {name}",
+        "toChoose": "To a level: to be completed"
+      },
+      "FallHint": "Falling damage is added by itself: do not count it in the trap's own.",
+      "ThrownHint": "The victim is thrown into the air, then falls back at once. A flying creature stays up.",
+      "LiftedHint": "The victim is set on the floor of that level, without damage.",
+      "Counted": "Fall already counted in its damage",
+      "CountedHint": "No falling roll: the victim goes down, and is Prone if the trap hurt it.",
+      "Always": "Even on a successful save",
+      "Fix": "Movement of the victim: {why}",
+      "Problem": {
+        "feet": "type a distance greater than 0.",
+        "level": "choose a level of this scene.",
+        "noBelow": "there is no level below this trap.",
+        "noAbove": "there is no level above this trap.",
+        "notLower": "that level is not lower than the trap.",
+        "notHigher": "that level is not higher than the trap.",
+        "arrival": "choose the arrival on the scene. Without it, the trap teleports nobody."
+      },
+      "What": {
+        "downFeet": "the victim falls {distance}",
+        "downBelow": "the victim falls to the level below",
+        "downLevel": "the victim falls to a level chosen on the scene",
+        "upFeet": "the victim is thrown {distance} up",
+        "upAbove": "the victim rises to the level above",
+        "upLevel": "the victim rises to a level chosen on the scene",
+        "away": "the victim is teleported to a place chosen on the scene"
+      },
+      "Who": {
+        "Title": "Who is moved?",
+        "Text": "The result of the rolls of \"{name}\" is not known. Tick the creatures the trap got.",
+        "Move": "Move",
+        "Nobody": "Nobody"
+      },
+      "Said": {
+        "fall": "{name} falls {distance}.",
+        "throw": "The trap throws {name} into the air, who then falls back {distance}.",
+        "lift": "The trap carries {name} upward.",
+        "rise": "The trap throws {name} {distance} up.",
+        "away": "{name} vanishes."
+      },
+      "Where": {
+        "held": "{name} keeps the height of the floor: the scene has another level under this pit, and nothing would hold the token at that depth.",
+        "level": "{name} is now on the level \"{level}\".",
+        "aside": "Its place was taken: {name} arrives on the nearest free square.",
+        "away": "{name} reappears where the trap sends its victims."
+      },
+      "Stays": {
+        "flies": "{name} is flying: the fall does not take it.",
+        "noBelow": "{name} stays in place: no lower floor.",
+        "noAbove": "{name} stays in place: no level above.",
+        "notLower": "{name} stays in place: that level is not lower.",
+        "notHigher": "{name} stays in place: that level is not higher.",
+        "ceiling": "{name} stays in place: the ceiling is too low.",
+        "noPlace": "{name} stays in place: no free square where it would arrive, within {distance}.",
+        "already": "{name} is already where the trap sends its victims."
+      },
+      "LevelGone": "{trap}: the level of arrival is not on this scene. Nobody is moved: choose it in the trap's settings.",
+      "NoDistance": "{trap}: no distance is set. Nobody is moved.",
+      "NoWay": "{trap} will move nobody here: {why}",
+      "ChooseLevel": "{trap}: movement to be completed. Choose the level of arrival in the trap's settings, under \"And also\".",
+      "Refused": "{name} has not moved: something holds back or prevents its move (an Opportunity Attack, another module…). If it is made later, what follows will be played.",
+      "RollFall": "{name} falls {distance} on a scene you are not viewing: roll its falling damage yourself.",
+      "Failed": "{trap}: its victims were not moved. The details are in the console (F12).",
+      "Arrival": "Arrival",
+      "Choose": "Choose the arrival…",
+      "Show": "Show",
+      "Change": "Change…",
+      "Chosen": {
+        "square": "square chosen",
+        "zone": "zone chosen",
+        "onLevel": "{what}, level \"{level}\""
+      },
+      "ArrivalHint": "Each creature lands on a free square: in the place chosen, or right beside it when it is taken.",
+      "ArrivalLater": "The arrival is chosen on the scene, once the trap is placed.",
+      "ToComplete": "Movement to be completed",
+      "Pick": {
+        "Ask": "{name}: click the square of arrival, or draw a zone.",
+        "AskLater": "{name}: click where the victims arrive, or draw a zone.",
+        "Later": "Later",
+        "Cancel": "Cancel",
+        "Done": "{name}: arrival chosen.",
+        "outside": "This place is outside the scene.",
+        "wall": "A wall crosses this square: no creature fits there.",
+        "noFloor": "There is no floor here, on this level."
+      },
+      "NoArrival": "{trap}: no arrival is chosen on this scene. Nobody is teleported.",
+      "ChooseArrival": "{trap}: movement to be completed. Choose the arrival from the trap's menu, or in its settings, under \"And also\".",
+      "KindToComplete": "Movement to be completed on other traps of this kind: {traps}. Choose their arrival or their level in their settings, under \"And also\".",
+      "OnScene": "{trap} (scene \"{scene}\")",
+      "PitHint": "This scene has a lower level. If the distance does not reach it, the victim takes the fall but its token stays at the height of the floor and can walk away freely: for a real hole, choose a level."
     },
     "TrapToken": {
       "KeyToken": "the trap's token",
@@ -2643,7 +2753,8 @@
         "Lead": "Choose how it strikes, then its numbers.",
         "attack": "The trap rolls a d20 against the AC.",
         "save": "The victim rolls a d20 against a DC.",
-        "damage": "No roll: the damage is dealt."
+        "damage": "No roll: the damage is dealt.",
+        "none": "No roll, no damage: it moves its victim."
       },
       "Trigger": {
         "Ask": "Where must one step to set it off?",
@@ -2737,7 +2848,12 @@
         "sheet": "{what}.",
         "sheetMore": "{what}. The rest is on its sheet.",
         "sheetEmpty": "Its sheet launches nothing.",
-        "disarmArcana": "Arcana DC {dc} to disarm it."
+        "disarmArcana": "Arcana DC {dc} to disarm it.",
+        "none": "no roll, no damage.",
+        "saveOnly": "DC {dc} {ability} saving throw.",
+        "moves": "Also, {move}.",
+        "movesFailed": "On a failed save, {move}.",
+        "movesHit": "On a hit, {move}."
       },
       "Gives": {
         "damage": "{formula} damage ({type})",

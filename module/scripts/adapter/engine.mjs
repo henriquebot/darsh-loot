@@ -358,6 +358,21 @@ export function engineNotice(token, text, kind="prompt") {
 /** Final steps of an engine action (core/action.mjs `STEPS`). */
 const FINAL_STEPS = new Set(["done", "missed"]);
 
+/** Steps at which the engine waits for somebody: a roll, a reaction. */
+const WAITING_STEPS = new Set(["awaitingAttack", "awaitingReaction", "awaitingRolls"]);
+
+/**
+ * TRP-240: what an engine resolution says of each target, or null without one. `targets`: `{ token (UUID), hit, saved, hurt }`, `hit` and
+ * `saved` null while not known, `hurt`: it lost Hit Points.
+ * @returns {{ id: string, origin: string, activity: string, final: boolean, undone: boolean, waiting: boolean, targets: object[] }|null}
+ */
+export function resolutionReading(resolution) {
+  if ( !resolution?.id ) return null;
+  const { id, origin, activity, step } = resolution, missed = step === "missed";
+  return { id, origin: origin ?? "", activity: activity ?? "", final: FINAL_STEPS.has(step), undone: step === "undone", waiting: WAITING_STEPS.has(step),
+    targets: (resolution.targets ?? []).map(t => ({ token: t.token, hit: missed ? false : (t.hit ?? null), saved: t.save?.success ?? null, hurt: (t.damage?.applied > 0) })) };
+}
+
 /**
  * A finished thrown weapon attack, read from an engine resolution — or null. Shape of the resolution (engine,
  * core/action.mjs `open`): `{ id, activity (UUID), source (actor UUID), plan: { attack }, step, attack: { messageId },
