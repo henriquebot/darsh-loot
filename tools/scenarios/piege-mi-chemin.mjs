@@ -14,9 +14,10 @@
  *  4. the other carriers: a trap token on its squares, a hazard (which strikes on entry but does not stop the creature);
  *     a trap token striking with its attack's own area, a mechanism's plate that opens a door;
  *  5. a zone whose trap asks for a saving throw: the card is judged; when the save is asked or rolled is only measured (`others`).
- * Held: on both screens, no card and no damage while the creature is drawn more than a quarter of a square before the edge. On the player's
- * screen, which draws the walk on its own while the GM's decides, one late image is not the defect: it may show the creature there up to
- * `LATE` ms after (seen: 10 and 13 ms, half a square, twice in five passes of 26 walks). Before the fix it was 52 ms at the very least there, up to 1.7 s and ten squares.
+ * Held: on both screens, no card and no damage while the creature is drawn more than a quarter of a square before the edge. One thing is
+ * excused: the GM's screen decides when the trap strikes, and the player's draws the same walk on its own; when the creature WAS there on the
+ * GM's screen, the player's may show it there up to `LATE` ms after (seen: 10 and 13 ms). That margin alone would not do: before the fix, some
+ * strikes were only 14 to 27 ms early on the player's screen, but then early on the GM's too (207 walks of 208).
  * Restored: the viewed scene, the pause; the test documents are deleted.
  *
  * On the bench: `npm run banc:passe -- --banc auto --module darsh-loot "<worktree>" "<this file's full path>"`.
@@ -26,7 +27,7 @@ import { pageScript } from "../lib/page-script.mjs";
 const SIZE = 100, EDGE = 1200, FAR = 200;
 /** How far before the edge the creature may still be drawn when it is struck, in squares. */
 const TOLERANCE = 0.25;
-/** How long after the strike the player's screen may take to draw the creature there, in milliseconds. */
+/** How long after a strike that is right on the GM's screen the player's may take to draw the creature there, in milliseconds. */
 const LATE = 30;
 
 const TOOLS = `
@@ -201,8 +202,9 @@ export default {
       if ( !ctx.expect(c.card ? (row.GM.card && row.player.card) : (row.GM.damage && row.player.damage), `${what}: the trap struck`) ) continue;
       ctx.expect([row.GM.fps, row.player.fps].every(f => f >= 10), `${what}: both screens really draw (${row.GM.fps} and ${row.player.fps} frames a second)`);
       for ( const screen of ["GM", "player"] ) {
-        const early = ["card", "damage"].filter(k => (row[screen][k]?.drawn > TOLERANCE)
-          && !((screen === "player") && row.player.reached && (row.player.reached - row.player[k].ms <= LATE)));
+        const before = (name, k) => row[name][k]?.drawn > TOLERANCE;
+        const lateImage = k => (screen === "player") && row.GM[k] && !before("GM", k) && row.player.reached && (row.player.reached - row.player[k].ms <= LATE);
+        const early = ["card", "damage"].filter(k => before(screen, k) && !lateImage(k));
         ctx.expect(!early.length, `${what}: on the ${screen}'s screen the creature is on the trigger when it is struck`
           + ` (card ${row[screen].card?.drawn} and damage ${row[screen].damage?.drawn} squares before the edge, drawn there at ${row[screen].reached} ms, still at ${row[screen].still.ms} ms)`);
       }
