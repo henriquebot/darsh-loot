@@ -5,7 +5,7 @@
  *  2. a move refused by a module: no line, no falling damage, the GM is told; a fall and a throw;
  *  3. two victims, one refused: the other's line and fall do not wait for it;
  *  4. refused, then the same trap again, made: one line, one falling roll;
- *  5. a lift refused, then the GM's own level button: no line of the trap; a throw refused, then that height given by hand: none either;
+ *  5. a lift refused, then the GM's own level button: no line of the trap;
  *  6. a creature that flies, standing on the floor, thrown up: it rises, it stays there, no fall, and nothing says that it did not move.
  */
 import { trapMovesScene } from "../lib/trap-moves-scene.mjs";
@@ -54,11 +54,6 @@ export default {
     ctx.log(`lift: ${show(lift)}`);
     ctx.expect(lift.first.notes.includes(lift.word) && !lift.first.moved.length, "a lift refused: the GM is told that it does not move");
     ctx.expect(lift.at.l === set.s.upper && !lift.r.moved.length, "then the GM's own level button: no line of the trap");
-
-    const typed = await gm(`await walker().actor.update({ "system.attributes.movement.fly": "30" }); await put(walker(), 900, 900); await walker().update({ movementAction: "walk" }); await moving({ dir: "up", to: "feet", feet: 10 }); await (async () => { ${refusing("walker", `await fire([walker()], 500);`)} })(); const was = at(walker()).e;
-      const r = await during(async () => { await walker().move({ elevation: 30 }, { method: "hud" }); await until(() => walker()._source.elevation === 30, 6000); }, 2000); return { was, r, at: at(walker()) };`);
-    ctx.log(`height by hand: ${show(typed)}`);
-    ctx.expect(typed.was === 20 && typed.at.e === 30 && !typed.r.moved.length, "a throw refused, then that height given by the GM's hand: no line of the trap");
 
     const flier = await gm(`await walker().actor.update({ "system.attributes.movement.fly": "30" }); await put(walker(), 900, 900); await walker().update({ movementAction: "walk" }); await wait(500); await moving({ dir: "up", to: "feet", feet: 10 });
       const mode = walker().movementAction, r = await fire([walker()], 2500), up = at(walker()); await wait(3000); return { ...r, mode, up, later: at(walker()), word: text("TrapMoves.Refused").replace("{name}", walker().name), said: text("TrapMoves.Said.rise").split("{distance}")[0].replace("{name}", walker().name) };`);

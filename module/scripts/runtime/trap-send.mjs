@@ -59,12 +59,6 @@ function onMoveToken(token, movement) {
   one.made();
 }
 
-/** The GM gives the creature, by hand, the height a trap wanted for it: the engine may make that move again as its own. It is the GM's. */
-function onPreMoveToken(token, movement) {
-  if ( movement.method === "api" ) return;
-  for ( const watch of watched ) if ( (watch.way.token === token) && (watch.way.way === "rise") && near(movement.destination.elevation, watch.way.elevation) ) watched.delete(watch);
-}
-
 /**
  * Moves one creature.
  * @param {object} h        the trap
@@ -87,7 +81,7 @@ export async function send(h, way, chain, late) {
   } catch(err) { log.warn(`trap: ${token.name} was not moved:`, err.message); }
   if ( done && there(way) ) { watched.delete(watch); return way; }
   if ( await Promise.race([made, new Promise(resolve => setTimeout(() => resolve(false), TOLD_MS))]) ) return way;
-  if ( !watched.has(watch) ) return null;   // given up meanwhile: the same trap again, another one, or the GM's hand
+  if ( !watched.has(watch) ) return null;   // given up meanwhile: the same trap again, or another one
   if ( jumps(way) ) watched.delete(watch);
   tellGMs(loc(jumps(way) ? "TrapMoves.Stopped" : "TrapMoves.Refused", { name: token.name }), { group: "trapMoves", key: `held ${token.uuid}` });
   if ( jumps(way) ) return null;
@@ -96,7 +90,4 @@ export async function send(h, way, chain, late) {
   return null;
 }
 
-export function registerTrapSend() {
-  route("preMoveToken", "trap: a height given by hand", onPreMoveToken);
-  route("moveToken", "trap: a move held back is made", onMoveToken);
-}
+export const registerTrapSend = () => route("moveToken", "trap: a move held back is made", onMoveToken);

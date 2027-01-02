@@ -125,16 +125,6 @@ describe("a move", () => {
       expect([action, method, await sent.after(4000)]).toEqual([action, method, own ? way : null]);
     }
   });
-  it("a height the GM gives by hand, made again by the engine: not the trap's throw; another height changes nothing", async () => {
-    for ( const [elevation, calls] of [[35, 0], [60, 1]] ) {
-      const token = creature(() => false), way = { ...fall(token), way: "rise", elevation: 35 }, sent = ask(way);
-      await sent.after(4000);
-      routes.preMoveToken(token, { method: "hud", destination: { elevation } });
-      made(token, [{ action: "fly", elevation: 35 }], "again");
-      await sent.after(0);
-      expect(sent.late).toHaveBeenCalledTimes(calls);
-    }
-  });
   it("held back, then the same trap goes off again: one line, one fall", async () => {
     const token = creature(() => false), first = ask(fall(token));
     await first.after(4000);

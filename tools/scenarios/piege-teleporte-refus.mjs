@@ -6,7 +6,7 @@
  *  3. pasted on the same scene: its place is kept; on another scene, whose level has the same id: none, the GM is told;
  *  4. the whole scene duplicated: the arrival is on the new one;
  *  5. that other scene duplicated in its turn: the trap pasted there still has no arrival, in its data too;
- *     The same for a zone (switched off when it is pasted, then on), a chest (its trap off) and a door; and the scene of origin duplicated with them;
+ *     The same, last of all, for a zone (switched off when it is pasted, then on), a chest (its trap off) and a door; and the scene of origin duplicated with them;
  *  6. the trap moved: its arrival stays where it is (TRP-247);
  *  7. a creature already on the square of arrival: it stays, the GM is told at once, nothing in the chat;
  *  8. the trap's window closed while the arrival is chosen: the banner goes with it;
@@ -58,22 +58,6 @@ export default {
 
     ctx.expect(pasted.raw === null && pasted.copied.place === null && pasted.copied.lacks, `that scene duplicated: the trap pasted there still has no arrival (${show([pasted.raw, pasted.copied])})`);
 
-    const kinds = await gm(`const first = scene.levels.contents[0].id, place = { scene: scene.id, level: first, x: 1350, y: 1250, width: 0, height: 0 }, move = { dir: "away", to: "feet", level: "", feet: null, place, always: false, counted: null }, box = { type: "rectangle", x: 100, y: 1300, width: 100, height: 100 };
-      const made = await scene.createEmbeddedDocuments("Region", [{ name: "DAS zone", shapes: [box], behaviors: [{ type: L + ".trap", name: "DAS zone", disabled: true, system: { move } }] }, { name: "DAS box", shapes: [{ ...box, x: 300 }], behaviors: [{ type: L + ".container", name: "DAS box", system: { trap: { enabled: false, move } } }] }]);
-      const [door] = await scene.createEmbeddedDocuments("Wall", [{ c: [100, 1100, 200, 1100], door: 1, flags: { [L]: { trap: { enabled: true, move } } } }]); await wait(1000);
-      const read = x => { const beh = n => x.regions.getName(n)?.behaviors.contents[0], z = beh("DAS zone"), b = beh("DAS box"), d = x.walls.find(w => w.flags[L]?.trap?.move); return { zone: z?._source.system.move?.place ?? null, box: b?._source.system.trap?.move?.place ?? null, door: d?._source.flags[L].trap.move.place ?? null, n: [z, b, d].filter(Boolean).length }; };
-      const other = await Scene.create({ name: "DAS arrival kinds", width: 1500, height: 1500, padding: 0, grid: { size: 100, distance: 5 } }), strip = d => { const o = d.toObject(); delete o._id; return o; };
-      const r = await during(async () => { await other.createEmbeddedDocuments("Region", made.map(strip)); await other.createEmbeddedDocuments("Wall", [strip(door)]); await wait(1500); }); const pasted = read(other);
-      await other.regions.getName("DAS zone").behaviors.contents[0].update({ disabled: false }); await other.regions.getName("DAS box").behaviors.contents[0].update({ "system.trap.enabled": true });
-      const copy = await other.clone({ name: "DAS arrival kinds twin" }, { save: true }); await wait(2000); const twin = await scene.clone({ name: "DAS arrival origin twin" }, { save: true }); await wait(2000);
-      const out = { here: read(scene), pasted, copy: read(copy), twin: read(twin), id: twin.id, notes: r.notes }; const t0 = performance.now(); await other.createEmbeddedDocuments("Wall", Array.from({ length: 2000 }, (_, i) => ({ c: [i % 1400, 10, (i % 1400) + 5, 20] }))); out.walls = Math.round(performance.now() - t0);
-      await scene.deleteEmbeddedDocuments("Region", made.map(m => m.id)); await door.delete(); return out;`, {}, 90000);
-    ctx.log(`zone, chest, door: ${show(kinds)}`);
-    const none = k => k.n === 3 && !k.zone && !k.box && !k.door;
-    ctx.expect(kinds.here.zone && kinds.here.box && kinds.here.door && none(kinds.pasted), "a zone switched off, a chest, a door pasted on another scene: no arrival left in their data");
-    ctx.expect(none(kinds.copy), "switched on there, then that scene duplicated: still none");
-    ctx.expect(["zone", "box", "door"].every(k => kinds.twin[k]?.scene === kinds.id), "their own scene duplicated: each has its arrival on the new one, switched off or not");
-
     const moved = await gm(`args.trap = args.dropped; const before = show(settings().move.place); function show(v) { return JSON.stringify(v); } await trap().update({ locked: false }); await trap().update({ x: 600, y: 1200, rotation: 90 }, { animate: false }); await wait(800); return { same: show(settings().move.place) === before, x: trap()._source.x };`, { dropped: dropped.dropped });
     ctx.expect(moved.same && moved.x === 600, "the trap moved and turned: its arrival does not follow");
 
@@ -91,5 +75,21 @@ export default {
       const r = await during(() => saveKind(carrier, initial, draft, null, async () => { await h().update({ "move.dir": "away", "move.place": draft.move.place }); return true; })); return { notes: r.notes, n: all.length, dirs: all.map(t => trapHandle(t).trap.move.dir), lead: text("TrapMoves.KindToComplete").split("{")[0], elsewhere: all.some(t => t.parent !== scene) };`);
     ctx.log(`every trap of this kind: ${show(kind)}`);
     ctx.expect(kind.n > 0 && kind.elsewhere && kind.dirs.every(d => d === "away") && kind.notes.includes(kind.lead) && kind.notes.includes("DAS arrival elsewhere"), "every trap of this kind: the GM is told which ones lack their arrival, with their scene");
+
+    const kinds = await gm(`const first = scene.levels.contents[0].id, place = { scene: scene.id, level: first, x: 1350, y: 1250, width: 0, height: 0 }, move = { dir: "away", to: "feet", level: "", feet: null, place, always: false, counted: null }, box = { type: "rectangle", x: 100, y: 1300, width: 100, height: 100 };
+      const made = await scene.createEmbeddedDocuments("Region", [{ name: "DAS zone", shapes: [box], behaviors: [{ type: L + ".trap", name: "DAS zone", disabled: true, system: { move } }] }, { name: "DAS box", shapes: [{ ...box, x: 300 }], behaviors: [{ type: L + ".container", name: "DAS box", system: { trap: { enabled: false, move } } }] }]);
+      const [door] = await scene.createEmbeddedDocuments("Wall", [{ c: [100, 1100, 200, 1100], door: 1, flags: { [L]: { trap: { enabled: true, move } } } }]); await wait(1000);
+      const read = x => { const beh = n => x.regions.getName(n)?.behaviors.contents[0], z = beh("DAS zone"), b = beh("DAS box"), d = x.walls.find(w => w.flags[L]?.trap?.move); return { zone: z?._source.system.move?.place ?? null, box: b?._source.system.trap?.move?.place ?? null, door: d?._source.flags[L].trap.move.place ?? null, n: [z, b, d].filter(Boolean).length }; };
+      const other = await Scene.create({ name: "DAS arrival kinds", width: 1500, height: 1500, padding: 0, grid: { size: 100, distance: 5 } }), strip = d => { const o = d.toObject(); delete o._id; return o; };
+      const r = await during(async () => { await other.createEmbeddedDocuments("Region", made.map(strip)); await other.createEmbeddedDocuments("Wall", [strip(door)]); await wait(1500); }); const pasted = read(other);
+      await other.regions.getName("DAS zone").behaviors.contents[0].update({ disabled: false }); await other.regions.getName("DAS box").behaviors.contents[0].update({ "system.trap.enabled": true });
+      const copy = await other.clone({ name: "DAS arrival kinds twin" }, { save: true }); await wait(2000); const twin = await scene.clone({ name: "DAS arrival origin twin" }, { save: true }); await wait(2000);
+      const out = { here: read(scene), pasted, copy: read(copy), twin: read(twin), id: twin.id, notes: r.notes }; const t0 = performance.now(); await other.createEmbeddedDocuments("Wall", Array.from({ length: 2000 }, (_, i) => ({ c: [i % 1400, 10, (i % 1400) + 5, 20] }))); out.walls = Math.round(performance.now() - t0);
+      await scene.deleteEmbeddedDocuments("Region", made.map(m => m.id), { dloTrapDelete: true }); await door.delete({ dloTrapDelete: true }); return out;`, {}, 90000);
+    ctx.log(`zone, chest, door: ${show(kinds)}`);
+    const none = k => k.n === 3 && !k.zone && !k.box && !k.door;
+    ctx.expect(kinds.here.zone && kinds.here.box && kinds.here.door && none(kinds.pasted), "a zone switched off, a chest, a door pasted on another scene: no arrival left in their data");
+    ctx.expect(none(kinds.copy), "switched on there, then that scene duplicated: still none");
+    ctx.expect(["zone", "box", "door"].every(k => kinds.twin[k]?.scene === kinds.id), "their own scene duplicated: each has its arrival on the new one, switched off or not");
   }
 };
