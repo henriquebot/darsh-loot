@@ -33,6 +33,9 @@ export function floorOn(scene, level, point) {
   return (!scene.getSurfaces({ type: "move" }).length || (base <= scene.initialLevel.elevation.base + NEAR)) ? base : null;
 }
 
+/** A creature down a trap's pit: the key of the mark on its token, and on the effect that holds it there (adapter/trap-pit.mjs). */
+export const IN_PIT = "inPit";
+
 /** Every floor above or below this point. */
 export function floorsAt(scene, point) {
   const floors = [...scene.levels].map(level => floorOn(scene, level, point)).filter(z => z !== null);
@@ -56,7 +59,7 @@ export function levelAt(scene, elevation, current) {
 export function staysAloft(token) {
   const { actor } = token, { hover, speeds } = actor?.system.attributes?.movement ?? {};
   // Held at the bottom of a pit by us (adapter/trap-pit.mjs): another trap may make it fall further.
-  const held = actor?.effects.some(e => e.getFlag(MODULE_ID, "inPit"));
+  const held = actor?.effects.some(e => e.getFlag(MODULE_ID, IN_PIT));
   if ( !actor || (actor.system.traits?.ci?.value?.has("falling") && !held) || hover ) return true;
   return (speeds?.fly > 0) && !actor.statuses.has("prone") && !actor.statuses.has("incapacitated");
 }

@@ -3,7 +3,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 const routes = vi.hoisted(() => ({}));
 const told = vi.hoisted(() => []);
 const pits = vi.hoisted(() => []);
-vi.mock("../module/scripts/adapter/trap-pit.mjs", () => ({ enterPit: async token => { pits.push(["in", token._source.elevation]); }, leavePit: async token => { pits.push(["out", token._source.elevation]); } }));
+vi.mock("../module/scripts/adapter/trap-pit.mjs", () => ({ enterPit: async (token, { bottom }) => { pits.push([bottom ? "held" : "in", token._source.elevation]); }, leavePit: async token => { pits.push(["out", token._source.elevation]); } }));
 vi.mock("../module/scripts/runtime/router.mjs", () => ({ route: (hook, name, run) => { routes[hook] = run; } }));
 vi.mock("../module/scripts/runtime/feedback.mjs", () => ({ tellGMs: text => told.push(text) }));
 vi.mock("../module/scripts/shared.mjs", async original => ({ ...(await original()), loc: key => key, log: { warn() {}, info() {}, error() {} } }));
@@ -138,11 +138,11 @@ describe("a move", () => {
   });
   it("a pit above another level: held at the bottom before it falls; never made: let go, when it is given up", async () => {
     pits.length = 0;
-    const token = creature((t, steps, { id }) => made(t, steps, id)), way = { ...fall(token), elevation: 10, bottom: true };
+    const token = creature((t, steps, { id }) => made(t, steps, id)), way = { ...fall(token), elevation: 10, pit: true, bottom: true };
     expect(await ask(way).after(0)).toBe(way);
-    expect(pits).toEqual([["in", 20]]);
+    expect(pits).toEqual([["held", 20]]);
     pits.length = 0;
-    const other = creature(() => false), refused = ask({ ...fall(other), elevation: 10, bottom: true });
+    const other = creature(() => false), refused = ask({ ...fall(other), elevation: 10, pit: true, bottom: false });
     await refused.after(4000);
     expect([pits, awaitsPit(other)]).toEqual([[["in", 20]], true]);
     await refused.after(400000);

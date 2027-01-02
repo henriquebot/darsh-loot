@@ -136,7 +136,7 @@ function heightFor(token, { move, by, level }) {
   // No floor down there: a pit dug in the floor of its level, where it is not « Falling » — not the air of the level below.
   const pit = (plan.way === "fall") && !plan.floor;
   // A floor further down: for dnd5e nothing would hold it in that pit, it would be « Falling » again (adapter/trap-pit.mjs).
-  return { ...plan, bottom: pit && needsBottom(scene, point, plan.elevation), from: own, to: ((plan.way === "stay") || pit) ? own : (given ?? levelAt(scene, plan.elevation, own)) };
+  return { ...plan, pit, bottom: pit && needsBottom(scene, point, plan.elevation), from: own, to: ((plan.way === "stay") || pit) ? own : (given ?? levelAt(scene, plan.elevation, own)) };
 }
 
 /* -------------------------------------------- */
