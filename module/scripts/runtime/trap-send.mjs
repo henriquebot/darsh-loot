@@ -32,13 +32,13 @@ const there = ({ x, y, elevation, to, token }) => near(token._source.elevation, 
 
 /** The moves asked and not seen yet. */
 const watched = new Set();
-/** Does a trap's move of this creature wait to be made? */
-export const awaitsMove = token => [...watched].some(w => w.way.token === token);
+/** Does this creature still have to get to the bottom of a pit? */
+export const awaitsPit = token => [...watched].some(w => w.way.bottom && (w.way.token === token));
 
 /** A move that will not be made: the creature is not held at the bottom of a pit it did not fall in. */
 function giveUp(watch) {
   watched.delete(watch);
-  if ( watch.way.bottom && !awaitsMove(watch.way.token) ) leavePit(watch.way.token).catch(err => log.warn("trap: the bottom of a pit:", err.message));
+  if ( watch.way.bottom && !awaitsPit(watch.way.token) ) leavePit(watch.way.token).catch(err => log.warn("trap: the bottom of a pit:", err.message));
 }
 
 /**
@@ -86,7 +86,9 @@ export async function send(h, way, chain, late) {
   let done = false;
   try {
     if ( way.bottom ) await enterPit(token);
-    done = await token.move(stepsOf(way), { id, ...((way.way === "throw") ? {} : { animate: false }), ...(falls ? { dnd5e: { fall: { distance } } } : {}) });
+    done = await token.move(stepsOf(way), { id, ...((way.way === "throw") ? {} : { animate: false }),
+      // The floor opens under it: a real one (a Surface) stops any step but a displacement.
+      ...((way.way === "fall") ? { constrainOptions: { ignoreWalls: true } } : {}), ...(falls ? { dnd5e: { fall: { distance } } } : {}) });
   } catch(err) { log.warn(`trap: ${token.name} was not moved:`, err.message); }
   if ( done && there(way) ) { watched.delete(watch); return way; }
   if ( await Promise.race([made, new Promise(resolve => setTimeout(() => resolve(false), TOLD_MS))]) ) return way;

@@ -9,7 +9,7 @@ vi.mock("../module/scripts/runtime/feedback.mjs", () => ({ tellGMs: text => told
 vi.mock("../module/scripts/shared.mjs", async original => ({ ...(await original()), loc: key => key, log: { warn() {}, info() {}, error() {} } }));
 vi.stubGlobal("foundry", { utils: { randomID: () => `id${++n}` } });
 let n = 0;
-const { awaitsMove, carriedBy, registerTrapSend, send, stepsOf } = await import("../module/scripts/runtime/trap-send.mjs");
+const { awaitsPit, carriedBy, registerTrapSend, send, stepsOf } = await import("../module/scripts/runtime/trap-send.mjs");
 const { movesPending, openEar, registerTrapVerdict, verdictOf } = await import("../module/scripts/runtime/trap-verdict.mjs");
 const { resolutionReading } = await import("../module/scripts/adapter/engine.mjs");
 registerTrapSend();
@@ -67,7 +67,7 @@ describe("a move", () => {
     const token = creature((t, steps, { id }) => made(t, steps, id)), way = fall(token), sent = ask(way, new Set(["first"]));
     expect(await sent.after(0)).toBe(way);
     expect([...carriedBy(token.move.mock.calls[0][1].id)]).toEqual(["first", "trap"]);
-    expect(token.move.mock.calls[0][1]).toMatchObject({ animate: false, dnd5e: { fall: { distance: 20 } } });
+    expect(token.move.mock.calls[0][1]).toMatchObject({ animate: false, constrainOptions: { ignoreWalls: true }, dnd5e: { fall: { distance: 20 } } });
     expect([told, sent.late.mock.calls]).toEqual([[], []]);
   });
   it("refused: nothing follows, the GMs are told; a thrown creature too, though it is where it would fall back", async () => {
@@ -144,9 +144,9 @@ describe("a move", () => {
     pits.length = 0;
     const other = creature(() => false), refused = ask({ ...fall(other), elevation: 10, bottom: true });
     await refused.after(4000);
-    expect([pits, awaitsMove(other)]).toEqual([[["in", 20]], true]);
+    expect([pits, awaitsPit(other)]).toEqual([[["in", 20]], true]);
     await refused.after(400000);
-    expect([pits, awaitsMove(other)]).toEqual([[["in", 20], ["out", 20]], false]);
+    expect([pits, awaitsPit(other)]).toEqual([[["in", 20], ["out", 20]], false]);
   });
   it("two traps want it down there: one move serves one of them", async () => {
     const token = creature(() => false), ways = [fall(token), fall(token)], lates = ways.map(() => vi.fn());
