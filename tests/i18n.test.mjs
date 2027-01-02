@@ -55,6 +55,7 @@ const SOURCES = [
 
 /** The built key prefixes (`loc(\`X.${…}\`)`) this test can enumerate, with their values. */
 const DYNAMIC = {
+  "DLO.TrapZone.DisarmCheck": ["other", "artisan", "games", "instrument"],
   // Lot 4d: the trap import dialog (apps/trap-import-dialog.mjs).
   "DLO.TrapToken.Hits": [...EFFECT_CHOICES, "zone"],   // what a trap hits without its area (runtime/trap-actor-zones.mjs)
   // TRP-229, TRP-234: the quick zones' bar (runtime/trap-quick-zones.mjs).
