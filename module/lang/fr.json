@@ -2505,7 +2505,6 @@
         "away": "{name} disparaît."
       },
       "Where": {
-        "held": "{name} garde la hauteur du sol : sous cette fosse, la scène a un autre niveau, et rien ne retiendrait le jeton à cette profondeur.",
         "level": "{name} est maintenant au niveau « {level} ».",
         "aside": "Sa place était prise : {name} arrive sur la case libre la plus proche.",
         "away": "{name} réapparaît à l'arrivée du piège."
@@ -2554,7 +2553,10 @@
       "ChooseArrival": "{trap} : déplacement à compléter. Choisissez l'arrivée par le menu du piège, ou dans ses réglages, sous « Et aussi ».",
       "KindToComplete": "Déplacement à compléter sur d'autres pièges de ce type : {traps}. Choisissez leur arrivée ou leur niveau dans leurs réglages, sous « Et aussi ».",
       "OnScene": "{trap} (scène « {scene} »)",
-      "PitHint": "Cette scène a un niveau plus bas. Si la distance ne l'atteint pas, la victime subit la chute, mais son jeton garde la hauteur du sol et peut repartir librement : pour un vrai trou, choisissez un niveau."
+      "InPit": {
+        "name": "Dans une fosse",
+        "description": "Cette créature est tombée au fond d'une fosse : elle y reste tant qu'elle n'en est pas sortie. Cet effet disparaît dès qu'elle remonte."
+      }
     },
     "TrapToken": {
       "KeyToken": "jeton du piège",

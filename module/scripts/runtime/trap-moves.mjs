@@ -10,10 +10,12 @@ import { tellGMs } from "./feedback.mjs";
 import { publicTitle } from "./trap-by-hand.mjs";
 import { openEar, registerTrapVerdict, verdictOf } from "./trap-verdict.mjs";
 import { registerTrapSend, send } from "./trap-send.mjs";
+import { registerTrapPit } from "./trap-pit.mjs";
 import { engineObjectToken } from "../adapter/engine.mjs";
 import { isTrapToken, trapHandle } from "../adapter/trapped.mjs";
 import { REACH, floorsAt, freePlace, groundAt, heightOf, levelAt, floorOn, levelsOf, placeOf, staysAloft } from "../adapter/trap-ground.mjs";
 import { arrivalFor } from "../adapter/trap-arrival.mjs";
+import { needsBottom } from "../adapter/trap-pit.mjs";
 import { isHazard } from "../core/hazards.mjs";
 import { arrivalOn, dealsDamage, fallCounted, moveProblem, moved, movesVictims, normalizeMove, verdictRule } from "../core/trap-moves.mjs";
 import { planHeight } from "../core/trap-fall.mjs";
@@ -107,7 +109,7 @@ function planAll(h, victims, { move, level, place }) {
   const said = heights.filter(w => w.way === "stay").map(w => loc(WHY[w.why], { name: w.token.name }));
   const going = heights.filter(w => w.way !== "stay"), leaving = new Set(going.filter(w => ["fall", "lift", "away"].includes(w.way)).map(w => w.token)), taken = [], leave = [];
   for ( const way of going ) {
-    const { token, floor } = way, back = way.held || ["throw", "rise"].includes(way.way);
+    const { token, floor } = way, back = ["throw", "rise"].includes(way.way);
     const spot = back ? { x: token._source.x, y: token._source.y, aside: false } : place ? arrivalFor(token, place, { leaving, taken })
       : freePlace(token, { level: way.to, elevation: way.elevation, floor }, { leaving, taken });
     if ( !spot ) { said.push(loc(WHY.noPlace, { name: token.name, distance: length(feetToSceneUnits(REACH, scene.grid.units), token) })); leaving.delete(token); continue; }
@@ -133,9 +135,8 @@ function heightFor(token, { move, by, level }) {
   const plan = planHeight({ move, by, elevation, ground, height: heightOf(token), floors, goal, flies: staysAloft(token) });
   // No floor down there: a pit dug in the floor of its level, where it is not « Falling » — not the air of the level below.
   const pit = (plan.way === "fall") && !plan.floor;
-  // A floor further down: for dnd5e nothing would hold it in that pit, it would be « Falling » again. It stays at the edge's height.
-  if ( pit && floors.some(z => z < plan.elevation - 0.01) ) return { ...plan, from: own, to: own, elevation: Math.min(elevation, ground), held: true };
-  return { ...plan, from: own, to: ((plan.way === "stay") || pit) ? own : (given ?? levelAt(scene, plan.elevation, own)) };
+  // A floor further down: for dnd5e nothing would hold it in that pit, it would be « Falling » again (adapter/trap-pit.mjs).
+  return { ...plan, bottom: pit && needsBottom(scene, point, plan.elevation), from: own, to: ((plan.way === "stay") || pit) ? own : (given ?? levelAt(scene, plan.elevation, own)) };
 }
 
 /* -------------------------------------------- */
@@ -165,12 +166,11 @@ const SAID = { fall: "TrapMoves.Said.fall", throw: "TrapMoves.Said.throw", lift:
  * TRP-245: what happened, to those who read the trap's card, with no place named; where, to the GMs alone. A creature the players do not
  * see is not named to them: a message, even whispered, reaches every browser.
  */
-async function tellMoved(h, { way, token, distance, from, to, aside, held }) {
+async function tellMoved(h, { way, token, distance, from, to, aside }) {
   const away = way === "away", line = loc(SAID[way], { name: token.name, ...(away ? {} : { distance: length(distance, token) }) });
   if ( !token.hidden ) await ChatMessage.implementation.create({ speaker: { alias: publicTitle(h) },
     content: `<p><i class="fa-solid ${away ? "fa-person-from-portal" : "fa-arrows-up-down"}"></i> ${foundry.utils.escapeHTML(line)}</p>`, flags: { [MODULE_ID]: { trapMoved: true } } });
   const where = [...(away ? [loc("TrapMoves.Where.away", { name: token.name })] : []), ...((from !== to) ? [loc("TrapMoves.Where.level", { name: token.name, level: to.name })] : []), ...(aside ? [loc("TrapMoves.Where.aside", { name: token.name })] : [])];
-  if ( held ) where.push(loc("TrapMoves.Where.held", { name: token.name }));
   if ( token.hidden ) where.unshift(line);
   if ( where.length ) tellGMs(where.join(" "), { group: "trapMoves", key: token.uuid });
 }
@@ -189,5 +189,6 @@ function onCreateToken(token, options) {
 export function registerTrapMoves() {
   registerTrapVerdict();
   registerTrapSend();
+  registerTrapPit();
   route("createToken", "trap: a level to choose", onCreateToken);
 }

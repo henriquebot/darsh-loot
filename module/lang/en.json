@@ -2505,7 +2505,6 @@
         "away": "{name} vanishes."
       },
       "Where": {
-        "held": "{name} keeps the height of the floor: the scene has another level under this pit, and nothing would hold the token at that depth.",
         "level": "{name} is now on the level \"{level}\".",
         "aside": "Its place was taken: {name} arrives on the nearest free square.",
         "away": "{name} reappears where the trap sends its victims."
@@ -2554,7 +2553,10 @@
       "ChooseArrival": "{trap}: movement to be completed. Choose the arrival from the trap's menu, or in its settings, under \"And also\".",
       "KindToComplete": "Movement to be completed on other traps of this kind: {traps}. Choose their arrival or their level in their settings, under \"And also\".",
       "OnScene": "{trap} (scene \"{scene}\")",
-      "PitHint": "This scene has a lower level. If the distance does not reach it, the victim takes the fall but its token stays at the height of the floor and can walk away freely: for a real hole, choose a level."
+      "InPit": {
+        "name": "In a pit",
+        "description": "This creature has fallen to the bottom of a pit, and stays there until it gets out. This effect goes away as soon as it climbs back up."
+      }
     },
     "TrapToken": {
       "KeyToken": "the trap's token",

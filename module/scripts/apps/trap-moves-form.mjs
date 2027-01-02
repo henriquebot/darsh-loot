@@ -70,6 +70,6 @@ export function movesForm(move, { id, units, place=null, damage, saves, counted,
   return { id, moves, height: moves && !away, arrival: away ? arrivalForm(move, place, viewed) : null, goals, goal, always: move.always, counted, dir: move.dir, dirs: Object.fromEntries(MOVE_DIRS.map(d => [d, loc(DIR[d])])),
     typed: moves && !away && (move.to === "feet"), distance: move.feet ? round(feetToSceneUnits(move.feet, units)) : "", units,
     saves: moves && saves, down, damage, falls: moves && falls, once: down && counted, twice: moves && falls && damage && !(down && counted),
-    pit: down && (move.to === "feet") && !!place?.levels.some(l => l.base < place.here.max), thrown: (move.dir === "up") && (move.to === "feet"), lifted: (move.dir === "up") && (move.to !== "feet"),
+    thrown: (move.dir === "up") && (move.to === "feet"), lifted: (move.dir === "up") && (move.to !== "feet"),
     problem: (why && (checked || (why !== "feet"))) ? sentence(moveProblemText(why)) : "" };
 }
