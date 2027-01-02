@@ -32,25 +32,31 @@ const there = ({ x, y, elevation, to, token }) => near(token._source.elevation, 
 /** The moves asked and not seen yet. */
 const watched = new Set();
 
-/** Those that only a « displace » makes: a GM's hand, or a walk, may end on the same square. */
-const JUMPS = new Set(["away", "lift"]);
+/**
+ * Gone in one displacement: a teleport, a lift, a fall that lands aside. The engine holds none of them back — it was refused, and is not
+ * waited for: the GM's own change of level, which the engine makes again as a displacement, would pass for it.
+ */
+const jumps = way => ["away", "lift"].includes(way.way) || ((way.way === "fall") && way.aside);
+
+/** Is this move the one waited for? A fall only by a falling step — not by a GM who sets the token down there. */
+function serves({ way, falls, up }, steps) {
+  const last = steps.at(-1)?.action;
+  return up && (falls ? (last === "fall") : (!jumps(way) || (last === "displace"))) && there(way);
+}
 
 /**
  * A move that was made: one of those waited for? Never one of a hand (mouse, keys, sheet, HUD, undo): what the engine or a module makes
- * again is an "api" move. A fall only by a falling step, a teleport or a lift only by a displacement.
+ * again is an "api" move. One move ends one wait, its own first; the others that wanted the creature there have nothing left to do.
  */
 function onMoveToken(token, movement) {
   if ( movement.method !== "api" ) return;
-  for ( const watch of watched ) {
-    if ( watch.way.token !== token ) continue;
-    const { way } = watch, steps = movement.passed.waypoints;
-    watch.up ||= (way.way !== "throw") || steps.some(w => near(w.elevation, way.top));
-    const last = steps.at(-1)?.action, same = watch.falls ? (last === "fall") : (!JUMPS.has(way.way) || (last === "displace"));
-    if ( !watch.up || !same || !there(way) ) continue;
-    watched.delete(watch);
-    if ( movement.id !== watch.id ) carry(movement.id, watch.chain);
-    watch.made();
-  }
+  const steps = movement.passed.waypoints, mine = [...watched].filter(w => w.way.token === token);
+  for ( const watch of mine ) watch.up ||= (watch.way.way !== "throw") || steps.some(w => near(w.elevation, watch.way.top));
+  const served = mine.filter(watch => serves(watch, steps)), one = served.find(w => w.id === movement.id) ?? served[0];
+  for ( const watch of served ) watched.delete(watch);
+  if ( !one ) return;
+  if ( movement.id !== one.id ) carry(movement.id, one.chain);
+  one.made();
 }
 
 /**
@@ -64,7 +70,8 @@ function onMoveToken(token, movement) {
 export async function send(h, way, chain, late) {
   const { token, distance } = way, falls = ["fall", "throw"].includes(way.way);
   if ( way.held && near(token._source.elevation, way.elevation) ) return way;
-  const id = foundry.utils.randomID(), watch = { id, way, chain: new Set([...chain, h.uuid]), falls: falls && !way.aside };
+  const id = foundry.utils.randomID(), watch = { id, way, trap: h.uuid, chain: new Set([...chain, h.uuid]), falls: falls && !way.aside };
+  for ( const older of watched ) if ( (older.way.token === token) && (older.trap === h.uuid) ) watched.delete(older);   // it goes off again: one move, one line
   const made = new Promise(resolve => { watch.made = () => resolve(true); });
   watched.add(watch);
   carry(id, watch.chain);
@@ -74,7 +81,10 @@ export async function send(h, way, chain, late) {
   } catch(err) { log.warn(`trap: ${token.name} was not moved:`, err.message); }
   if ( done && there(way) ) { watched.delete(watch); return way; }
   if ( await Promise.race([made, new Promise(resolve => setTimeout(() => resolve(false), TOLD_MS))]) ) return way;
-  tellGMs(loc("TrapMoves.Refused", { name: token.name }), { group: "trapMoves", key: `held ${token.uuid}` });
+  if ( !watched.has(watch) ) return null;   // given up meanwhile: the same trap again, or another one
+  if ( jumps(way) ) watched.delete(watch);
+  tellGMs(loc(jumps(way) ? "TrapMoves.Stopped" : "TrapMoves.Refused", { name: token.name }), { group: "trapMoves", key: `held ${token.uuid}` });
+  if ( jumps(way) ) return null;
   const gaveUp = setTimeout(() => watched.delete(watch), PLAYER_MS);
   made.then(() => { clearTimeout(gaveUp); late(way); });
   return null;

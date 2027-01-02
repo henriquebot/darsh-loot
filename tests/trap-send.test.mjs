@@ -105,15 +105,42 @@ describe("a move", () => {
     await sent.after(0);
     expect(sent.late).not.toHaveBeenCalled();
   });
-  it("a teleport held back: made again by a displacement; not by a hand, nor by a walk that ends there", async () => {
-    const arrive = { x: 500, y: 0, elevation: 20 };
-    for ( const [action, method, calls] of [["displace", "dragging", 0], ["displace", "undo", 0], ["walk", "api", 0], ["displace", "api", 1]] ) {
-      const token = creature(() => false), sent = ask({ way: "away", token, ...arrive, to: level });
+  const arrive = { x: 500, y: 0, elevation: 20 }, away = token => ({ way: "away", token, ...arrive, to: level });
+  it("a teleport, a lift, a fall aside refused: said so, and not waited for — the GM's level button is made again by the engine as a displacement", async () => {
+    for ( const make of [away, token => ({ ...away(token), way: "lift" }), token => ({ ...fall(token), x: 100, aside: true })] ) {
+      told.length = 0;
+      const token = creature(() => false), way = make(token), sent = ask(way);
       expect(await sent.after(4000)).toBeNull();
-      made(token, [{ action, ...arrive }], "again", method);
+      expect(told).toEqual(["TrapMoves.Stopped"]);
+      made(token, [{ action: "displace", x: way.x, y: way.y, elevation: way.elevation }], "again");
       await sent.after(0);
-      expect([action, method, sent.late.mock.calls.length]).toEqual([action, method, calls]);
+      expect(sent.late).not.toHaveBeenCalled();
     }
+  });
+  it("a teleport the engine makes again at once: its own; not by a hand, nor by a walk that ends there", async () => {
+    for ( const [action, method, own] of [["displace", "api", true], ["displace", "dragging", false], ["displace", "undo", false], ["walk", "api", false]] ) {
+      const token = creature(() => false), way = away(token), sent = ask(way);
+      await sent.after(200);
+      made(token, [{ action, ...arrive }], "again", method);
+      expect([action, method, await sent.after(4000)]).toEqual([action, method, own ? way : null]);
+    }
+  });
+  it("held back, then the same trap goes off again: one line, one fall", async () => {
+    const token = creature(() => false), first = ask(fall(token));
+    await first.after(4000);
+    token.move = vi.fn(async (steps, { id }) => made(token, steps, id));
+    const way = fall(token), second = ask(way);
+    expect(await second.after(0)).toBe(way);
+    await second.after(400000);
+    expect([first.late.mock.calls, second.late.mock.calls]).toEqual([[], []]);
+  });
+  it("two traps want it down there: one move serves one of them", async () => {
+    const token = creature(() => false), ways = [fall(token), fall(token)], lates = ways.map(() => vi.fn());
+    ways.forEach((way, i) => send({ uuid: `trap${i}` }, way, new Set(), lates[i]));
+    await vi.advanceTimersByTimeAsync(4000);
+    made(token, [{ action: "fall", elevation: 0 }], "again");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lates.map(l => l.mock.calls.length)).toEqual([1, 0]);
   });
   it("Foundry's steps: straight down, aside, thrown, another level", () => {
     const token = creature(() => true), cellar = { id: "cellar" };

@@ -5,10 +5,26 @@
 import { arrivalPlaces } from "../core/trap-landing.mjs";
 import { moveProblem, movesVictims, normalizeMove } from "../core/trap-moves.mjs";
 import { isHazard } from "../core/hazards.mjs";
+import { MODULE_ID } from "../shared.mjs";
+import { CONTAINER_TYPE } from "./container-behavior.mjs";
+import { TRAP_ZONE } from "./trap-behavior.mjs";
 import { crossed, floorOn, groundAt, heightOf, placeOf, reachOf, roomFor, staysAloft, stepOf, topOf, wallBetween, whole } from "./trap-ground.mjs";
 
 /** Does this trap move its victims in a way its scene does not complete yet: no arrival, no level, no distance? */
 export const moveToComplete = h => movesVictims(h.trap) && !isHazard(h.trap) && !!moveProblem(normalizeMove(h.trap.move), placeOf(h.doc));
+
+/**
+ * The arrivals written in this document, whatever the state of its trap: one switched off keeps its arrival, and is no trap to `trapHandle`.
+ * @param {TokenDocument|WallDocument|RegionDocument|RegionBehavior} doc
+ * @returns {{ doc: Document, path: string, place: object }[]}   `path`: where it is written in `doc`
+ */
+export function writtenArrivals(doc) {
+  if ( doc.documentName === "Region" ) return doc.behaviors.contents.flatMap(writtenArrivals);
+  const path = (doc.documentName !== "RegionBehavior") ? `flags.${MODULE_ID}.trap.move.place`
+    : (doc.type === TRAP_ZONE) ? "system.move.place" : (doc.type === CONTAINER_TYPE) ? "system.trap.move.place" : null;
+  const place = path && foundry.utils.getProperty(doc._source, path);
+  return place ? [{ doc, path, place }] : [];
+}
 
 /* -------------------------------------------- */
 /*  Choosing it                                 */

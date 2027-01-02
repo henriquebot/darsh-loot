@@ -2521,6 +2521,7 @@
       "NoWay": "{trap} ne déplacera personne ici : {why}",
       "ChooseLevel": "{trap} : déplacement à compléter. Choisissez le niveau d'arrivée dans les réglages du piège, sous « Et aussi ».",
       "Refused": "{name} n'a pas bougé : quelque chose retient ou empêche son déplacement (attaque d'opportunité, autre module…). S'il se fait plus tard, la suite sera jouée.",
+      "Stopped": "{name} n'a pas bougé : quelque chose empêche son déplacement (un autre module, par exemple).",
       "RollFall": "{name} tombe de {distance} sur une scène que vous ne regardez pas : lancez vous-même ses dégâts de chute.",
       "Failed": "{trap} : ses victimes n'ont pas été déplacées. Le détail est dans la console (F12).",
       "Arrival": "Arrivée",
