@@ -139,13 +139,14 @@ function fxField({ sound=false }={}) {
   });
 }
 
-/** TRP-239: its victims fall, or are raised (core/trap-moves.mjs). */
+/** TRP-239: its victims fall, are raised or teleported (core/trap-moves.mjs). */
 function moveField() {
   return new fields.SchemaField({
     dir: new fields.StringField({ required: true, blank: false, initial: "none", choices: [...MOVE_DIRS] }),
     to: new fields.StringField({ required: true, blank: false, initial: "feet", choices: ["feet", "below", "above", "level"] }),
     level: new fields.StringField({ required: true, blank: true, initial: "" }),
     feet: new fields.NumberField({ required: false, nullable: true, min: 0, initial: null }),
+    place: new fields.ObjectField({ required: false, nullable: true, initial: null }),
     always: new fields.BooleanField({ initial: false }),
     counted: new fields.BooleanField({ required: false, nullable: true, initial: null })
   });

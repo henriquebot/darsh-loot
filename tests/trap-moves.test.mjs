@@ -1,6 +1,6 @@
 /** TRP-239 to TRP-254: the movement a trap gives its victims — its setting, what is missing in it, whom it takes, and where it is kept. */
 import { describe, it, expect } from "vitest";
-import { fallCounted, goalOf, moveProblem, moved, movesVictims, normalizeMove, setMoveValue, verdictKnown, verdictRule } from "../module/scripts/core/trap-moves.mjs";
+import { arrivalOn, fallCounted, goalOf, moveProblem, moved, movesVictims, normalizeMove, setMoveValue, verdictKnown, verdictRule } from "../module/scripts/core/trap-moves.mjs";
 import { simpleProblems, emptySimple, simpleItem, readSimple, simpleChanges, mergeSimple } from "../module/scripts/core/simple-trap.mjs";
 import { draftChanges, prototypeSystem, setDraftValue, toDraft } from "../module/scripts/core/trap-draft.mjs";
 import { kindChanges } from "../module/scripts/core/trap-kind.mjs";
@@ -12,7 +12,14 @@ const set = (changes, from=normalizeMove()) => Object.entries(changes).reduce((m
 describe("the setting", () => {
   it("moves nobody by default, whatever is absent or unknown", () => {
     for ( const raw of [undefined, null, {}, { dir: "sideways" }] ) expect(movesVictims({ move: raw })).toBe(false);
-    expect(normalizeMove()).toEqual({ dir: "none", to: "feet", level: "", feet: null, always: false, counted: null });
+    expect(normalizeMove()).toEqual({ dir: "none", to: "feet", level: "", feet: null, place: null, always: false, counted: null });
+  });
+  it("a teleport keeps its place, as the scene gave it; anything else is no place", () => {
+    const place = { scene: "s1", level: "hall", x: 450, y: 450, width: 0, height: 0 };
+    expect(set({ dir: "away", place }).place).toEqual(place);
+    expect(set({ dir: "none" }, set({ dir: "away", place })).place).toEqual(place);
+    for ( const bad of [null, "here", {}, { ...place, scene: "" }, { ...place, x: null }, { ...place, level: 3 }, { ...place, y: "a" }] ) expect(set({ dir: "away", place: bad }).place).toBeNull();
+    expect([arrivalOn(set({ dir: "away", place }), "s1"), arrivalOn(set({ dir: "away", place }), "s2"), arrivalOn(set({ dir: "down", place }), "s1")]).toEqual([place, null, null]);
   });
   it("a goal is one choice: a distance, the next level on its own side, or a given level", () => {
     expect(set({ dir: "down", goal: "below" })).toMatchObject({ to: "below", level: "" });
@@ -40,6 +47,11 @@ describe("what prevents it (TRP-254)", () => {
     expect([why("down", "below", at(0)), why("down", "below", at(20)), why("up", "above", at(40)), why("up", "above", at(20))]).toEqual(["noBelow", null, "noAbove", null]);
     expect([why("down", "level:attic", at(20)), why("down", "level:hall", at(20)), why("up", "level:cellar", at(20)), why("down", "level:gone", at(20)), why("down", "level:cellar", at(20))])
       .toEqual(["notLower", "notLower", "notHigher", "level", null]);
+  });
+  it("no arrival, one of another scene whose level has the same id, or on a level deleted (TRP-246)", () => {
+    const place = { scene: "s1", level: "hall", x: 450, y: 450, width: 0, height: 0 }, here = { ...at(20), scene: "s1" };
+    const arrival = (given, where=here) => moveProblem(set({ dir: "away", place: given }), where);
+    expect([arrival(place), arrival(null), arrival({ ...place, scene: "s2" }), arrival({ ...place, level: "gone" }), arrival(null, null)]).toEqual([null, "arrival", "arrival", "arrival", null]);
   });
   it("on no scene, a level stays to be chosen: nothing is wrong yet", () => expect([why("down", "below", null), why("down", "level:", null), why("none", "feet", null)]).toEqual([null, null, null]));
 });
@@ -102,11 +114,21 @@ describe("where it is kept (TRP-246)", () => {
     expect(kindChanges(draftChanges("token", before, draft))).toEqual({ "move.dir": "down", "move.to": "level", "move.always": true });
     expect(prototypeSystem({ enabled: true, move: draft.move }).move ?? {}).toMatchObject({ to: "level", level: "" });
   });
+  it("nor is where it teleports: written for this trap, never for its kind, the next tokens or a file", () => {
+    const place = { scene: "s1", level: "hall", x: 450, y: 450, width: 200, height: 100 };
+    const away = [["move.dir", "away"], ["move.place", place]].reduce((d, [path, v]) => setDraftValue(d, path, v), before), writes = draftChanges("token", before, away);
+    expect(writes).toEqual({ "flags.darsh-loot.trap.move.dir": "away", "flags.darsh-loot.trap.move.place": place });
+    expect(kindChanges(writes)).toEqual({ "move.dir": "away" });
+    expect(prototypeSystem({ enabled: true, move: away.move }).move).toMatchObject({ dir: "away", place: null });
+    const text = JSON.stringify(exportTrap(away, { name: "Door" }));
+    expect(text).not.toContain("s1");
+    expect(importPlan(parseTrapFile(text).file, before).draft.move).toMatchObject({ dir: "away", place: null });
+  });
   it("nor in a file, which brings back all the rest; a broken value changes nothing", () => {
     const file = exportTrap(setDraftValue(draft, "move.counted", true), { name: "Lift" }), text = JSON.stringify(file);
     expect(text).not.toContain("hall");
     const plan = importPlan(parseTrapFile(text).file, before);
-    expect(plan.draft.move).toEqual({ dir: "down", to: "level", level: "", feet: null, always: true, counted: true });
+    expect(plan.draft.move).toEqual({ dir: "down", to: "level", level: "", feet: null, place: null, always: true, counted: true });
     const bad = JSON.parse(text.replace('"down"', '"sideways"'));
     expect(importPlan(parseTrapFile(JSON.stringify(bad)).file, before).draft.move.dir).toBe("none");
   });

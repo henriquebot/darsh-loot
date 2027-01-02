@@ -330,7 +330,7 @@ export function prototypeSystem(raw) {
     const holder = keys.reduce((o, k) => (o[k] ??= {}), out);
     holder[last] = structuredClone(getPath(draft, key));
   }
-  out.move.level = "";   // one scene's
+  Object.assign(out.move, { level: "", place: null });   // one scene's
   // A prototype's « found » marks are never a new trap's: it starts undiscovered.
   if ( out.hidden ) out.hidden.found = false;
   if ( out.source?.hidden ) out.source.hidden.found = false;

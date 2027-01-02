@@ -76,7 +76,7 @@ export function exportedSettings(draft) {
     if ( (key === "hidden") || (key === "source.hidden") ) {
       const hidden = getPath(draft, key) ?? {};
       setPath(out, key, Object.fromEntries(HIDDEN_KEYS.map(k => [k, hidden[k]])));
-    } else if ( key === "move" ) { const { level, ...move } = draft.move; out.move = move; }   // TRP-246: a level is its scene's
+    } else if ( key === "move" ) { const { level, place, ...move } = draft.move; out.move = move; }   // TRP-246: these are its scene's
     else setPath(out, key, getPath(draft, key));
   }
   return out;

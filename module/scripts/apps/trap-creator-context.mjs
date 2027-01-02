@@ -14,7 +14,7 @@ import { SPOT_PROBLEMS, spotContext, spotRecap, spotSaid } from "./trap-creator-
 import { imagesOf, imagesSaid, picturesContext, videoOnGrid } from "./trap-creator-images.mjs";
 import { effectsContext, effectsOnGrid, effectsSaid } from "./trap-creator-effects.mjs";
 import { moveProblemText, moveSaid, movesForm, worldUnits } from "./trap-moves-form.mjs";
-import { movesVictims } from "../core/trap-moves.mjs";
+import { moveProblem, movesVictims } from "../core/trap-moves.mjs";
 import { CONDITION_HINT, KIND, simpleProblemText } from "./trap-editor-simple.mjs";
 
 const STEP = { start: "TrapCreator.Step.start", look: "TrapCreator.Step.look", strike: "TrapCreator.Step.strike", trigger: "TrapCreator.Step.trigger", hits: "TrapCreator.Step.hits", spot: "TrapCreator.Step.spot", images: "TrapCreator.Step.images", effects: "TrapCreator.Step.effects", text: "TrapCreator.Step.text", check: "TrapCreator.Step.check" };
@@ -49,7 +49,7 @@ const aloud = (state, now, lists) => sayTrap(state, now).map(({ key, data, gives
 const problemText = why => ((why === "name") ? loc("TrapCreator.NeedName") : (why === "source") ? loc("TrapCreator.Start.Need") : why.startsWith("move.") ? sentence(moveProblemText(why.slice(5))) : SPOT_PROBLEMS[why] ? loc(SPOT_PROBLEMS[why]) : simpleProblemText(why));
 
 /** The distance is still to be typed. */
-const stepMove = ({ move }) => (move.to === "feet") && !move.feet;
+const stepMove = ({ move }) => moveProblem(move) === "feet";
 
 /** A line of the last screen. */
 const line = (label, value, step) => ({ label, value, step, change: loc("TrapCreator.Check.ChangeWhat", { what: label }) });

@@ -12,10 +12,10 @@ import { feetToSceneUnits } from "../core/units.mjs";
 
 const NEAR = 1e-6;
 /** TRP-252: how far a free place is looked for, in feet. */
-const REACH = 30;
+export const REACH = 30;
 
 const bottomOf = level => level.elevation.bottom ?? -Infinity;
-const topOf = level => level.elevation.top ?? Infinity;
+export const topOf = level => level.elevation.top ?? Infinity;
 const holds = (level, z) => (z >= bottomOf(level) - NEAR) && (z < topOf(level) - NEAR);
 
 /** The levels of a scene, the lowest first: `{ id, name, base }`. */
@@ -65,7 +65,8 @@ export const heightOf = token => (token._source.depth ?? 1) * token.parent.grid.
 /*  A free place                                */
 /* -------------------------------------------- */
 
-const wallBetween = (a, b, level, elevation) => CONFIG.Canvas.polygonBackends.move.testCollision({ ...a, elevation }, { ...b, elevation }, { type: "move", mode: "any", level });
+/** The walls are those of the level given, whatever scene this GM views (Foundry 14.371, `PointSourcePolygon#scene`). */
+export const wallBetween = (a, b, level, elevation) => CONFIG.Canvas.polygonBackends.move.testCollision({ ...a, elevation }, { ...b, elevation }, { type: "move", mode: "any", level });
 
 /** The squares (or hexes) covered there, as text. */
 const cells = (token, place) => token.getOccupiedGridSpaceOffsets(place).map(o => `${o.i},${o.j}`);
@@ -77,17 +78,41 @@ function box(token, { x, y }) {
 }
 const overlap = (a, b) => (a.left < b.right) && (b.left < a.right) && (a.top < b.bottom) && (b.top < a.bottom);
 
+/** The distance, in pixels of this scene, within which a free place is looked for. */
+export const reachOf = scene => (feetToSceneUnits(REACH, scene.grid.units) / scene.grid.distance) * scene.grid.size;
+
+/** The step that misses no place of this grid: one square, half a hex, one grid size. */
+export const stepOf = grid => (grid.isHexagonal ? { x: grid.sizeX / 2, y: grid.sizeY / 2 } : { x: grid.sizeX, y: grid.sizeY });
+
 /** Is the creature whole there: inside the scene, no wall across it? */
-function whole(token, place, level) {
+export function whole(token, place, level) {
   const { sceneX, sceneY, sceneWidth, sceneHeight } = token.parent.dimensions, { width, height } = token.getSize();
   if ( (place.x < sceneX - 1) || (place.y < sceneY - 1) || (place.x + width > sceneX + sceneWidth + 1) || (place.y + height > sceneY + sceneHeight + 1) ) return false;
-  const c = token.getCenterPoint(place), b = box(token, place);
-  return ![[b.left, b.top], [b.right, b.top], [b.left, b.bottom], [b.right, b.bottom]].some(([x, y]) => wallBetween(c, { x, y }, level, place.elevation));
+  return !crossed(box(token, place), level, place.elevation);
 }
+
+/** Does a wall cross this box? Corner to corner: one that passes exactly through its middle is not seen by a ray that starts there. */
+export const crossed = ({ left, top, right, bottom }, level, elevation) => wallBetween({ x: left, y: top }, { x: right, y: bottom }, level, elevation)
+  || wallBetween({ x: right, y: top }, { x: left, y: bottom }, level, elevation);
 
 /** Who stands at this height of this level: creatures only; a trap token, a Core object or loot takes no place. */
 const standing = (token, { level, elevation }, leaving) => token.parent.tokens.filter(t => (t !== token) && !leaving.has(t) && !isTrapToken(t) && !engineObjectToken(t)
   && (t._source.level === level.id) && (t._source.elevation < elevation + heightOf(token) - NEAR) && (elevation < t._source.elevation + heightOf(t) - NEAR));
+
+/**
+ * Is a place free of creatures, at this height of this level?
+ * @param {TokenDocument} token
+ * @param {{ level: Level, elevation: number }} at
+ * @param {{ leaving: Set<TokenDocument>, taken: object[] }} others   `freePlace`
+ * @returns {(place: object) => boolean}
+ */
+export function roomFor(token, { level, elevation }, { leaving, taken }) {
+  const { grid } = token.parent;
+  const busy = [...standing(token, { level, elevation }, leaving).map(t => ({ token: t, place: { x: t._source.x, y: t._source.y, elevation: t._source.elevation, level: level.id } })),
+    ...taken.filter(t => (t.place.level === level.id) && (Math.abs(t.place.elevation - elevation) < heightOf(token) - NEAR))];
+  const squares = new Set(busy.flatMap(({ token: t, place }) => (grid.isGridless ? [] : cells(t, place))));
+  return p => (grid.isGridless ? !busy.some(({ token: t, place }) => overlap(box(token, p), box(t, place))) : !cells(token, p).some(c => squares.has(c)));
+}
 
 /**
  * The nearest free place of a creature at this height of this level.
@@ -99,19 +124,14 @@ const standing = (token, { level, elevation }, leaving) => token.parent.tokens.f
 export function freePlace(token, { level, elevation, floor }, { leaving=new Set(), taken=[] }={}) {
   const scene = token.parent, { grid } = scene, start = { x: token._source.x, y: token._source.y };
   const placed = p => ({ x: p.x, y: p.y, elevation, level: level.id });
-  const busy = [...standing(token, { level, elevation }, leaving).map(t => ({ token: t, place: { x: t._source.x, y: t._source.y, elevation: t._source.elevation, level: level.id } })),
-    ...taken.filter(t => (t.place.level === level.id) && (Math.abs(t.place.elevation - elevation) < heightOf(token) - NEAR))];
-  const squares = new Set(busy.flatMap(({ token: t, place }) => (grid.isGridless ? [] : cells(t, place))));
-  const free = p => (grid.isGridless ? !busy.some(({ token: t, place }) => overlap(box(token, p), box(t, place))) : !cells(token, p).some(c => squares.has(c)));
-  const own = token.getCenterPoint(placed(start)), standsThere = whole(token, placed(start), level);
+  const free = roomFor(token, { level, elevation }, { leaving, taken }), own = token.getCenterPoint(placed(start)), standsThere = whole(token, placed(start), level);
   const fits = (p, here) => {
     const place = placed(p), center = token.getCenterPoint(place);
     if ( !(here ? standsThere : whole(token, place, level)) || !free(place) ) return false;
     if ( floor && !(Math.abs((floorOn(scene, level, center) ?? Infinity) - elevation) < NEAR) ) return false;
     return here || !standsThere || !wallBetween(own, center, level, elevation);   // not behind a wall
   };
-  const step = grid.isHexagonal ? { x: grid.sizeX / 2, y: grid.sizeY / 2 } : { x: grid.sizeX, y: grid.sizeY };
-  return landingPlace(start, { step, reach: (feetToSceneUnits(REACH, grid.units) / grid.distance) * grid.size, snap: p => token.getSnappedPosition(p) }, fits);
+  return landingPlace(start, { step: stepOf(grid), reach: reachOf(scene), snap: p => token.getSnappedPosition(p) }, fits);
 }
 
 /**
@@ -122,5 +142,5 @@ export function placeOf(doc) {
   const at = doc.region ?? doc, scene = at.parent, levels = levelsOf(scene);
   const own = (at.documentName === "Token") ? levels.filter(l => l.id === at._source.level) : levels.filter(l => at.includedInLevel(l.id));
   const bases = (own.length ? own : levels).map(l => l.base);
-  return { levels, here: { min: Math.min(...bases), max: Math.max(...bases) } };
+  return { scene: scene.id, levels, here: { min: Math.min(...bases), max: Math.max(...bases) } };
 }

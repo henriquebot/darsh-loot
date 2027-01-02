@@ -66,6 +66,8 @@ export function trapsToDraw(traps, { concealedToo=false, visible=() => true }={}
  * trigger red, origin purple, effect area orange (owner, 2026-12-26; fuchsia the same day, too close to the red). They are also the colours the module gives the regions it makes.
  */
 export const TRAP_PIECE_COLORS = Object.freeze({ trigger: 0xe0312b, origin: 0x8e6fc8, area: 0xff9f1c });
+/** TRP-255: where a trap teleports, on the GM's own screen: a place of the scene, no piece of the trap. */
+export const ARRIVAL_COLOR = 0x35c2d6;
 
 /** A piece colour as the `#rrggbb` a Region document takes. */
 export const pieceCss = role => `#${TRAP_PIECE_COLORS[role].toString(16).padStart(6, "0")}`;

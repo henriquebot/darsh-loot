@@ -43,10 +43,10 @@ export function readSpot(trap) {
     skills: (hidden.skill === "arc") ? [...SPOT_SKILLS, "arc"] : SPOT_SKILLS, tools: disarmCheckOf(trap) };
 }
 
-/** What it does to the place of its victims. A pit of the DMG says that its damage is the fall's (TRP-249). A given level is one scene's. */
+/** What it does to the place of its victims. A pit of the DMG says that its damage is the fall's (TRP-249). A given level, an arrival are one scene's. */
 function readMove({ trap, pit=false }) {
   const move = normalizeMove(trap.move);
-  return { ...move, level: "", counted: move.counted ?? (pit || null) };
+  return { ...move, level: "", place: null, counted: move.counted ?? (pit || null) };
 }
 
 /**

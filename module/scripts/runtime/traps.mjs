@@ -50,7 +50,9 @@ import { trapConfigClass } from "../apps/trap-config.mjs";
 import { openTrapEditor } from "./trap-editor.mjs";
 import { trapActivity, tellNothingToPlay } from "./trap-ready.mjs";
 import { closeLid } from "./trap-lid.mjs";
-import { carriedBy, trapMovement } from "./trap-moves.mjs";
+import { trapMovement } from "./trap-moves.mjs";
+import { carriedBy } from "./trap-send.mjs";
+import { arrivalEntries } from "./trap-arrival.mjs";
 import { releaseEntries, requestRelease } from "./trap-release.mjs";
 import { startRun, trapPlaying, givePass, usePass, holdsClosed } from "./trap-playing.mjs";
 import { CONTAINER_TYPE } from "../adapter/container-behavior.mjs";
@@ -160,7 +162,7 @@ export async function resolveTrap(h, triggerer, { targets: chosen=null, favour=n
     if ( movement && !targets.length ) await tellNobody(h);
     await movement?.play(targets, { chain });
     return !!movement;
-  } finally { movement?.end(); }
+  } catch(err) { movement?.end(); throw err; }
 
   async function strike() {
     let origin = null;
@@ -173,7 +175,8 @@ export async function resolveTrap(h, triggerer, { targets: chosen=null, favour=n
       actor: activity.actor, activity, triggerer, targets, kind: h.kind, wall: h.wall, token: h.token ?? null, ...trapFx(h) });
     if ( !targets.length ) await tellNobody(h);   // TRP-172, TRP-197: whatever set it off
     if ( targets.length || playsOnNobody(activity.type, gm) ) origin = await useOnTargets(activity, scene, targets, targetModes(favour, activity.type, targets.map(t => t.uuid)), h);
-    await movement?.play(targets, { activity, origin, chain });
+    // Not waited for: a player's save may take minutes, and the trap has gone off. It can go off again, and holds nothing closed.
+    movement?.play(targets, { activity, origin, chain });
     return true;
   }
 }
@@ -542,7 +545,7 @@ export function gmTrapEntries(target) {
   if ( isTokenTrap(h) ) {   // TRP-146
     const list = trapTokenEntries(h, { fire: gmFire, reset: resetTrap, settings: t => openTrapEditor(t.doc) });
     const at = list.findIndex(entry => entry.icon === SETTINGS_ICON);
-    list.splice((at < 0) ? list.length : at, 0, ...quickZonesEntries(h));   // TRP-228: just before « Settings »
+    list.splice((at < 0) ? list.length : at, 0, ...quickZonesEntries(h), ...arrivalEntries(h));   // TRP-228: just before « Settings »
     return inMenu(list);
   }
   const entries = [
@@ -557,7 +560,7 @@ export function gmTrapEntries(target) {
     : { icon: "fa-solid fa-eye", label: loc("TrapMenu.Reveal"), run: () => h.update({ "hidden.found": true, "source.hidden.found": true }) });
   // TRP-111: out of play because no trap is chosen — the entry says so.
   const idle = trapMasked(h) && !h.trap.actor;
-  entries.push(...quickZonesEntries(h), { icon: SETTINGS_ICON, label: loc(idle ? "TrapMenu.ConfigureNoTrap" : "TrapMenu.Configure"), run: () => openTrapEditor(h.doc) });   // lot 4: the single trap window
+  entries.push(...quickZonesEntries(h), ...arrivalEntries(h), { icon: SETTINGS_ICON, label: loc(idle ? "TrapMenu.ConfigureNoTrap" : "TrapMenu.Configure"), run: () => openTrapEditor(h.doc) });   // lot 4: the single trap window
   entries.push(...trapGroupEntries(h));   // lot 3a: mask the group, delete the whole trap (runtime/trap-mask.mjs)
   return inMenu(entries);
 }

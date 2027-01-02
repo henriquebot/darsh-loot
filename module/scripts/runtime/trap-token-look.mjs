@@ -1,7 +1,7 @@
 /**
  * What a trap token looks like, on each client (TRP-147, TRP-148, TRP-161, TRP-170, TRP-181): greyed once disarmed or gone off, broken once
  * destroyed, hatched out of play, an icon for its state; damaged, a first crack for everyone, and what it has left written for the GM alone. The GM's client adds up to two marks: « hidden » beside « disarmed » when the
- * players have not seen it, and « no image for the players ». Display only, nothing is written. The core hides the status icons, the name and the bars of a token of secret
+ * players have not seen it, and « no image for the players » — and « to complete » when it cannot move its victims yet (TRP-246). Display only, nothing is written. The core hides the status icons, the name and the bars of a token of secret
  * disposition from the players; the icon here is therefore the module's own, and for a state only the GM may know a player's client
  * makes none. « No image for the players »: neither token nor icon on their side, the squares to avoid remain (runtime/highlight.mjs).
  *
@@ -16,6 +16,7 @@ import { route } from "./router.mjs";
 import { tokenTrap, tokenState, stateIcon, stateLabel } from "./trap-token-state.mjs";
 import { drawTrapImage, dropTrapImage, stateImage, trapImageShown, registerTrapImages } from "./trap-images.mjs";
 import { gmMarks } from "../core/trap-token-state.mjs";
+import { moveToComplete } from "../adapter/trap-arrival.mjs";
 import { damageOf } from "../core/trap-body.mjs";
 
 const LOOKS = Object.freeze({
@@ -26,7 +27,7 @@ const LOOKS = Object.freeze({
 });
 /** On a GM's client a token hidden from the players is already faded by the core: the two together left almost nothing of it. */
 const GM_ALPHA = 0.5;
-const MARKS = Object.freeze({ hidden: stateIcon({ icon: "trap-hidden" }), noImage: `modules/${MODULE_ID}/assets/icons/traps/trap-no-image.svg` });
+const MARKS = Object.freeze({ hidden: stateIcon({ icon: "trap-hidden" }), noImage: `modules/${MODULE_ID}/assets/icons/traps/trap-no-image.svg`, toComplete: `modules/${MODULE_ID}/assets/icons/traps/trap-to-complete.svg` });
 /** The cracks, in fractions of the token's size: broken lines from the middle to its edges. */
 const CRACKS = [[0.5, 0.48, 0.4, 0.34, 0.45, 0.2, 0.34, 0.06], [0.5, 0.48, 0.66, 0.42, 0.74, 0.28, 0.94, 0.24],
   [0.5, 0.48, 0.58, 0.64, 0.52, 0.78, 0.62, 0.95], [0.5, 0.48, 0.34, 0.56, 0.24, 0.7, 0.06, 0.72]];
@@ -85,7 +86,7 @@ async function drawBadge(token, state, look, marks, damage) {
   const mine = { key, box: null, state: state.id, marks, cracks, hp };
   badges.set(token, mine);
   // The state top right, « hidden » at its left, « no image » bottom right.
-  const places = { state: [width - size, 0], hidden: [width - (size * 2.05), 0], noImage: [width - size, height - size] };
+  const places = { state: [width - size, 0], hidden: [width - (size * 2.05), 0], noImage: [width - size, height - size], toComplete: [0, 0] };
   const icons = await Promise.all([["state", stateIcon(state)], ...marks.map(m => [m, MARKS[m]])]
     .map(async ([id, src]) => ({ at: places[id], texture: await iconTexture(src) })));
   if ( token.destroyed || (badges.get(token) !== mine) ) return;
@@ -126,7 +127,7 @@ function onRefreshToken(token, flags) {
     token.mesh.alpha = Math.max(token.alpha * token.document.alpha * look.alpha, player ? 0 : Math.min(GM_ALPHA, token.document.alpha));
   }
   if ( player && (state.gm || token.document.hidden) ) return dropBadge(token);   // disarmed before being seen: nothing of it either
-  drawBadge(token, state, look, player ? [] : gmMarks(state.id, h), damageOf(h.trap, token.actor?.system.attributes?.hp)).catch(err => log.warn("trap state icon:", err.message));
+  drawBadge(token, state, look, player ? [] : [...gmMarks(state.id, h), ...(moveToComplete(h) ? ["toComplete"] : [])], damageOf(h.trap, token.actor?.system.attributes?.hp)).catch(err => log.warn("trap state icon:", err.message));
 }
 
 const refresh = token => { if ( tokenTrap(token.document) || badges.has(token) ) token.renderFlags.set({ refreshMesh: true, refreshState: true, refreshVisibility: true }); };
@@ -138,7 +139,7 @@ const forget = () => { known = new WeakMap(); };
 function stateNow(token) {
   if ( !known.has(token) ) {
     const h = tokenTrap(token);
-    known.set(token, h ? tokenState(h) : null);
+    known.set(token, h ? { ...tokenState(h), toComplete: game.user.isGM && moveToComplete(h) } : null);
   }
   return known.get(token);
 }
@@ -149,6 +150,7 @@ export function onStackBadge(badges, { token }={}) {
   if ( !state ) return;
   if ( !game.user.isGM && (state.gm || token.hidden) ) return;
   badges.push({ img: stateIcon(state), label: stateLabel(state) });
+  if ( state.toComplete ) badges.push({ img: MARKS.toComplete, label: loc("TrapMoves.ToComplete") });
 }
 
 export function registerTrapTokenLook() {

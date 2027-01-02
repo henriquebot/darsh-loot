@@ -104,7 +104,7 @@ describe("its movement (TRP-239, TRP-249)", () => {
   const LIFT = { dir: "up", to: "level", level: "hall", feet: null, always: true, counted: null };
   it("read without the level of its scene; left alone, its settings are written as they were", () => {
     const state = copy({ trap: settings({ move: LIFT }) });
-    expect(state.move).toEqual({ ...LIFT, level: "" });
+    expect(state.move).toEqual({ ...LIFT, level: "", place: null });
     expect(editedSettings(state)).not.toHaveProperty("move");
     expect(editedSettings(set(state, { "move.goal": "above" })).move).toMatchObject({ dir: "up", to: "above", always: true });
   });

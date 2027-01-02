@@ -17,7 +17,7 @@ import { ZONES_ACTIONS } from "./trap-editor-zones.mjs";
 import { word } from "./trap-editor-words.mjs";
 import { STRIKE_ACTIONS, chooseActor, followActor, onDropActor } from "./trap-editor-strike.mjs";
 import { SIMPLE_ACTIONS, checkSimple, onSimpleChange, simpleUnsaved } from "./trap-editor-simple.mjs";
-import { checkMoves, onMoveChange } from "./trap-editor-moves.mjs";
+import { MOVE_ACTIONS, checkMoves, onMoveChange } from "./trap-editor-moves.mjs";
 import { askScope } from "./trap-editor-scope.mjs";
 import { importTrapDialog, missingText } from "./trap-import-dialog.mjs";
 
@@ -67,6 +67,7 @@ export class TrapEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       areaOrient() { return orientShot(this); },   // TRP-165
       ...GROUP_ACTIONS,   // lot 4c: lock, trash
       ...FX_ACTIONS,
+      ...MOVE_ACTIONS,   // TRP-255: where it teleports
       ...SCENE_ACTIONS,   // TRP-133: edit the regions, edit the image
       ...ZONES_ACTIONS,   // TRP-206: the zones kept on the actor
       exportTrap: TrapEditor.#onExport,

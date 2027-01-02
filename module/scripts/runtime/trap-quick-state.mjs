@@ -1,10 +1,10 @@
 /**
- * The quick zones open on this client (runtime/trap-quick-zones.mjs), known to the other gestures that take the mouse and to the drawings,
+ * The quick zones (runtime/trap-quick-zones.mjs) or the arrival being chosen (runtime/trap-arrival-pick.mjs) on this client, known to the other gestures that take the mouse and to the drawings,
  * without importing them: one banner at a time (TRP-229).
  */
 let current = null;
 
-/** What is open: `{ uuid, close }` of its trap, or null. */
+/** What is open: `{ uuid, close }`, or null; `uuid`: the trap whose squares are drawn by it. */
 export const quickZonesOpen = () => current;
 
 /** Opens for a trap: another one still open is given up. */

@@ -8,6 +8,7 @@ import { TOOLS, trapTokenScene } from "./trap-token-scene.mjs";
 
 export const MOVES = `
   const { fireTrap } = await import(S + "runtime/traps.mjs");
+  const { movesPending } = await import(S + "runtime/trap-verdict.mjs");
   const hero = () => scene.tokens.get(args.hero), walker = () => scene.tokens.get(args.walker), h = () => trapHandle(trap());
   const hpOf = t => t.actor.system.attributes.hp.value + (t.actor.system.attributes.hp.temp ?? 0);
   const at = t => ({ x: t._source.x, y: t._source.y, e: t._source.elevation, l: t._source.level, hp: hpOf(t), prone: t.actor.statuses.has("prone"), falling: t.actor.statuses.has("falling") });
@@ -32,7 +33,8 @@ export const MOVES = `
     try { const result = await run(); await wait(after); return { result, falls: cards.filter(c => c.fall), moved: cards.filter(c => c.moved), notes: notes.join(" | ") + " || " + (document.querySelector("#notifications")?.textContent ?? "") }; }
     finally { Hooks.off("createChatMessage", hook); ui.notifications.info = info; }
   };
-  const fire = (targets, after) => during(() => fireTrap(h(), null, { gm: true, choice: { targets } }), after);
+  const settled = (ms=60000) => until(() => !movesPending(), ms);
+  const fire = (targets, after) => during(async () => { const went = await fireTrap(h(), null, { gm: true, choice: { targets } }); await settled(); return went; }, after);
   const question = () => [...foundry.applications.instances.values()].find(a => a.rendered && a.element.classList.contains("dlo-trap-victims"));
 `;
 

@@ -13,6 +13,7 @@ import { placeableActor, actorToPlace } from "./trap-ready.mjs";
 import { confirmOccupied } from "./trap-gesture.mjs";
 import { zonesOfActor, layActorZones, takeBackZones, tellLeftOut } from "./trap-actor-zones.mjs";
 import { confirmZones } from "./trap-zones-preview.mjs";
+import { askArrival } from "./trap-arrival.mjs";
 
 function refused(key, data) {
   ui.notifications.warn(loc(key, data));
@@ -62,11 +63,12 @@ export async function placeTrapToken({ actor: uuid, make=null, model=null, point
       laid = await layActorZones(token, zones);
       token.updateSource(laid.links);
     }
-    const made = await token.constructor.create(token, { parent: scene, ...(zones.length ? { keepId: true } : {}) });
+    const made = await token.constructor.create(token, { parent: scene, dloDropped: true, ...(zones.length ? { keepId: true } : {}) });
     if ( !made ) { await takeBackZones(scene, laid); return null; }   // another module's veto
     log.info(`trap token placed: ${made.uuid} (${actor.uuid})`);
     if ( !quiet ) ui.notifications.info(loc("TrapToken.Placed", { name: foundry.utils.escapeHTML(made.name) }));
     if ( laid?.left.length ) tellLeftOut(made, laid.left);
+    askArrival(made).catch(err => log.warn(`trap ${made.name}: its arrival was not chosen:`, err.message));   // TRP-246: not waited for
     return made;
   } catch(err) {
     if ( !scene.tokens.has(own._id) ) await takeBackZones(scene, laid);

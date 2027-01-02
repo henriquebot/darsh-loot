@@ -5,7 +5,27 @@
     <label for="{{moves.id}}-move-dir">{{localize "DLO.TrapMoves.Move"}}</label>
     <div class="form-fields"><select id="{{moves.id}}-move-dir" name="move.dir" data-draft="move.dir">{{selectOptions moves.dirs selected=moves.dir}}</select></div>
   </div>
-  {{#if moves.moves}}
+  {{#if moves.arrival}}
+  <div class="form-group dlo-trap-arrival">
+    <label>{{localize "DLO.TrapMoves.Arrival"}}</label>
+    {{#if moves.arrival.placed}}
+    <div class="form-fields">
+      {{#if moves.arrival.set}}<span class="dlo-arrival-said">{{moves.arrival.text}}</span>{{/if}}
+      <span class="dlo-arrival-buttons" {{#if moves.arrival.locked}}data-tooltip="{{localize "DLO.TrapEditor.Element.OtherScene"}}"{{/if}}>
+        {{#if moves.arrival.set}}
+        <button type="button" data-action="arrivalShow" {{disabled moves.arrival.locked}}><i class="fa-solid fa-eye" inert></i> {{localize "DLO.TrapMoves.Show"}}</button>
+        <button type="button" data-action="arrivalPick" {{disabled moves.arrival.locked}}><i class="fa-solid fa-crosshairs" inert></i> {{localize "DLO.TrapMoves.Change"}}</button>
+        {{else}}
+        <button type="button" data-action="arrivalPick" {{disabled moves.arrival.locked}}><i class="fa-solid fa-crosshairs" inert></i> {{localize "DLO.TrapMoves.Choose"}}</button>
+        {{/if}}
+      </span>
+    </div>
+    {{/if}}
+    <p class="hint">{{#if moves.arrival.placed}}{{localize "DLO.TrapMoves.ArrivalHint"}}{{else}}{{localize "DLO.TrapMoves.ArrivalLater"}}{{/if}}</p>
+    {{#if moves.problem}}<p class="hint dlo-simple-problem" role="alert"><i class="fa-solid fa-triangle-exclamation" inert></i> {{moves.problem}}</p>{{/if}}
+  </div>
+  {{/if}}
+  {{#if moves.height}}
   <div class="form-group">
     <label for="{{moves.id}}-move-goal">{{localize "DLO.TrapMoves.HowFar"}}</label>
     <div class="form-fields">
@@ -15,6 +35,7 @@
       <span>{{moves.units}}</span>
       {{/if}}
     </div>
+    {{#if moves.pit}}<p class="hint">{{localize "DLO.TrapMoves.PitHint"}}</p>{{/if}}
     {{#if moves.thrown}}<p class="hint">{{localize "DLO.TrapMoves.ThrownHint"}}</p>{{/if}}
     {{#if moves.lifted}}<p class="hint">{{localize "DLO.TrapMoves.LiftedHint"}}</p>{{/if}}
     {{#if moves.falls}}<p class="hint{{#if moves.twice}} dlo-simple-problem{{/if}}" data-fall-hint="{{#if moves.once}}counted{{/if}}">{{localize "DLO.TrapMoves.FallHint"}}</p>{{/if}}
@@ -27,11 +48,11 @@
     <p class="hint">{{localize "DLO.TrapMoves.CountedHint"}}</p>
   </div>
   {{/if}}
+  {{/if}}
   {{#if moves.saves}}
   <div class="form-group">
     <label for="{{moves.id}}-move-always">{{localize "DLO.TrapMoves.Always"}}</label>
     <div class="form-fields"><input type="checkbox" id="{{moves.id}}-move-always" name="move.always" data-draft="move.always" {{checked moves.always}}></div>
   </div>
-  {{/if}}
   {{/if}}
 </fieldset>

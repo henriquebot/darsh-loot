@@ -1,58 +1,27 @@
 /**
- * TRP-240 to TRP-254: a trap moves its victims, on the active GM's client, once the engine has said whom it got — then the falls are
+ * TRP-240 to TRP-260: a trap moves its victims, on the active GM's client, once the engine has said whom it got — then the falls are
  * rolled by dnd5e, one card each, and the engine does what it does for any fall. Nothing is moved before the trap went off and its dice
- * were rolled. Whom the trap got: core/trap-moves.mjs; how far: core/trap-fall.mjs; where: adapter/trap-ground.mjs.
+ * were rolled. Whom the trap got: core/trap-moves.mjs; how far: core/trap-fall.mjs; where: adapter/trap-ground.mjs,
+ * and for a teleport adapter/trap-arrival.mjs: « displace », which spends no movement and provokes nothing; the engine settles a grapple itself.
  */
 import { MODULE_ID, loc, log } from "../shared.mjs";
 import { route } from "./router.mjs";
 import { tellGMs } from "./feedback.mjs";
 import { publicTitle } from "./trap-by-hand.mjs";
-import { RESOLUTION_HOOK, engineObjectToken, resolutionReading } from "../adapter/engine.mjs";
+import { openEar, registerTrapVerdict, verdictOf } from "./trap-verdict.mjs";
+import { registerTrapSend, send } from "./trap-send.mjs";
+import { engineObjectToken } from "../adapter/engine.mjs";
 import { isTrapToken, trapHandle } from "../adapter/trapped.mjs";
-import { floorsAt, freePlace, groundAt, heightOf, levelAt, floorOn, levelsOf, placeOf, staysAloft } from "../adapter/trap-ground.mjs";
+import { REACH, floorsAt, freePlace, groundAt, heightOf, levelAt, floorOn, levelsOf, placeOf, staysAloft } from "../adapter/trap-ground.mjs";
+import { arrivalFor } from "../adapter/trap-arrival.mjs";
 import { isHazard } from "../core/hazards.mjs";
-import { fallCounted, moveProblem, moved, movesVictims, normalizeMove, verdictKnown, verdictRule } from "../core/trap-moves.mjs";
+import { arrivalOn, dealsDamage, fallCounted, moveProblem, moved, movesVictims, normalizeMove, verdictRule } from "../core/trap-moves.mjs";
 import { planHeight } from "../core/trap-fall.mjs";
 import { feetToSceneUnits } from "../core/units.mjs";
 import { sourcesOf } from "../core/trap-export-link.mjs";
 import { askVictims } from "../apps/trap-victims.mjs";
 
 const isActiveGM = () => game.users.activeGM?.isSelf === true;
-const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-/* -------------------------------------------- */
-/*  The verdict                                 */
-/* -------------------------------------------- */
-
-/** How long the engine is waited for (ms): to say anything; once all is known, for its last word; while somebody has a roll to make. */
-const OPENS_MS = 5000, SETTLES_MS = 10000, PLAYER_MS = 300000;
-
-/** The traps whose activity is being played: each hears every resolution, and keeps the last state of each. */
-const ears = new Set();
-
-function onResolution(resolution) {
-  if ( !ears.size ) return;
-  const reading = resolutionReading(resolution);
-  if ( reading ) for ( const ear of ears ) ear.set(reading.id, { ...reading, at: Date.now() });
-}
-
-/**
- * What the engine said of this use, or null: it says nothing, gave up, or somebody never rolled.
- * @param {Map} ear
- * @param {{ origin: string|null, activity: string, rule: string }} use   `origin`: the id of the use's message
- */
-async function verdictOf(ear, { origin, activity, rule }) {
-  const began = Date.now();
-  while ( true ) {
-    const own = [...ear.values()].filter(r => (origin ? (r.origin === origin) : (r.activity === activity)));
-    const targets = own.flatMap(r => r.targets), idle = Date.now() - Math.max(began, ...own.map(r => r.at));
-    if ( own.some(r => r.undone) || (origin && !game.messages.has(origin)) ) return null;
-    if ( own.length && own.every(r => r.final) ) return targets;
-    const known = own.length && !own.some(r => r.waiting) && verdictKnown(rule, targets);
-    if ( idle > (!own.length ? OPENS_MS : known ? SETTLES_MS : PLAYER_MS) ) return known ? targets : null;
-    await wait(150);
-  }
-}
 
 /* -------------------------------------------- */
 /*  One trap going off                          */
@@ -60,26 +29,26 @@ async function verdictOf(ear, { origin, activity, rule }) {
 
 /**
  * The movement of a trap about to go off, or null when it moves nobody. To be made before its activity is used: the engine may speak
- * before the use is over. `play` ends it.
+ * before the use is over. `play` ends it; `end` when it is never played.
  * @param {object} h   its handle
  */
 export function trapMovement(h) {
   if ( isHazard(h.trap) || !movesVictims(h.trap) ) return null;
-  const ear = new Map();
-  ears.add(ear);
+  const { ear, close } = openEar();
   return {
     /**
      * @param {TokenDocument[]} targets   whom the trap touched
      * @param {object} use
      * @param {Activity|null} use.activity
-     * @param {string|null} use.origin     the id of its message; null: it was not used
+     * @param {string|null} use.origin     the id of its message; null: nothing tells that it was used
      * @param {Set<string>} use.chain      the traps that already took these creatures, one after the other (`carriedBy`)
      */
     async play(targets, use) {
       try { await moveVictims(h, targets.filter(t => !isTrapToken(t) && !engineObjectToken(t)), ear, use); }
       catch(err) { log.error(`trap ${h.name || h.kind}: its victims were not moved:`, err); tellGMs(loc("TrapMoves.Failed", { trap: nameOf(h) })); }
+      finally { close(); }
     },
-    end: () => ears.delete(ear)
+    end: close
   };
 }
 
@@ -88,22 +57,30 @@ const nameOf = h => h.name || loc("TrapZone.ThisTrap");
 async function moveVictims(h, touched, ear, { activity=null, origin=null, chain=new Set() }) {
   const move = normalizeMove(h.trap.move), { scene } = h;
   if ( !touched.length ) return;
-  const level = (move.to === "level") ? scene.levels.get(move.level) : null;
-  if ( (move.to === "level") && !level ) return void tellGMs(loc("TrapMoves.LevelGone", { trap: nameOf(h) }));
-  if ( (move.to === "feet") && !move.feet ) return void tellGMs(loc("TrapMoves.NoDistance", { trap: nameOf(h) }));
+  const away = move.dir === "away", place = arrivalOn(move, scene.id), toLevel = !away && (move.to === "level");
+  const level = toLevel ? scene.levels.get(move.level) : null;
+  if ( away && !scene.levels.has(place?.level) ) return void tellGMs(loc("TrapMoves.NoArrival", { trap: nameOf(h) }));
+  if ( toLevel && !level ) return void tellGMs(loc("TrapMoves.LevelGone", { trap: nameOf(h) }));
+  if ( !away && (move.to === "feet") && !move.feet ) return void tellGMs(loc("TrapMoves.NoDistance", { trap: nameOf(h) }));
   const rule = verdictRule(activity?.type ?? null, move), seen = canvas.scene === scene;
   // A scene this GM does not view: the activity had no target, the engine knows nothing of them.
-  const verdict = (activity && origin && seen && (activity.type !== "utility")) ? await verdictOf(ear, { origin, activity: activity.uuid, rule }) : null;
-  const got = (rule === "all") ? touched : verdict ? touched.filter(t => moved(rule, verdict).includes(t.uuid)) : await askVictims(nameOf(h), touched);
+  const verdict = (activity && origin && seen && (activity.type !== "utility")) ? await verdictOf(ear, { origin, rule }) : null;
+  if ( verdict?.undone ) return;   // the use was taken back: the trap got nobody
+  // No message of a use that was asked: cancelled, or hidden by a module. The GM says.
+  const got = ((rule === "all") && (origin || !activity)) ? touched : verdict ? touched.filter(t => moved(rule, verdict.targets).includes(t.uuid)) : await askVictims(nameOf(h), touched);
   const victims = got.filter(t => scene.tokens.get(t.id) === t);
   if ( !victims.length ) return;
-  const hurt = new Set((verdict ?? []).filter(t => t.hurt).map(t => t.token));
-  const { leave, said } = planAll(h, victims, { move, level });
+  const { leave, said } = planAll(h, victims, { move, level, place });
   for ( const line of said ) tellGMs(line, { group: "trapMoves", key: line });
-  const gone = (await Promise.all(leave.map(way => send(h, way, chain)))).filter(Boolean);
+  const counted = dealsDamage(activity) && fallCounted(move, activity.actor ? [activity.actor.uuid, ...sourcesOf(activity.actor)] : []);
+  // The damage may be applied by the GM's hand, after the move: who was hurt is known once the engine has nothing more to say.
+  const last = (counted && verdict && !verdict.final) ? verdictOf(ear, { origin, rule }, { last: true }) : verdict;
+  const landed = async way => { if ( ["fall", "throw"].includes(way.way) ) await land(way, { counted, seen, hurt: async () => !!(await last)?.targets.some(t => t.hurt && (t.token === way.token.uuid)) }); };
+  const late = async way => { await tellMoved(h, way); await landed(way); };
+  const gone = (await Promise.all(leave.map(way => send(h, way, chain, way => late(way).catch(err => log.error(`trap ${h.name}: what follows its move:`, err)))))).filter(Boolean);
   for ( const way of gone ) await tellMoved(h, way);
-  const counted = fallCounted(move, activity?.actor ? [activity.actor.uuid, ...sourcesOf(activity.actor)] : []);
-  for ( const way of gone.filter(w => ["fall", "throw"].includes(w.way)) ) await land(way, { counted, hurt: hurt.has(way.token.uuid), seen });
+  for ( const way of gone ) await landed(way);
+  await last;
 }
 
 /* -------------------------------------------- */
@@ -117,17 +94,19 @@ const WHY = { flies: "TrapMoves.Stays.flies", noBelow: "TrapMoves.Stays.noBelow"
   notHigher: "TrapMoves.Stays.notHigher", ceiling: "TrapMoves.Stays.ceiling", noPlace: "TrapMoves.Stays.noPlace" };
 
 /** Where each victim goes, none on another's place, and why some stay. */
-function planAll(h, victims, { move, level }) {
+function planAll(h, victims, { move, level, place }) {
   const { scene } = h, by = Math.round(feetToSceneUnits(move.feet ?? 0, scene.grid.units) * 100) / 100;
-  const heights = victims.map(token => ({ token, ...heightFor(token, { move, by, level }) }));
+  const heights = victims.map(token => ({ token, ...(place ? { way: "away" } : heightFor(token, { move, by, level })) }));
   const said = heights.filter(w => w.way === "stay").map(w => loc(WHY[w.why], { name: w.token.name }));
-  const going = heights.filter(w => w.way !== "stay"), leaving = new Set(going.filter(w => ["fall", "lift"].includes(w.way)).map(w => w.token)), taken = [], leave = [];
+  const going = heights.filter(w => w.way !== "stay"), leaving = new Set(going.filter(w => ["fall", "lift", "away"].includes(w.way)).map(w => w.token)), taken = [], leave = [];
   for ( const way of going ) {
-    const { token, elevation, to, floor } = way, back = way.held || ["throw", "rise"].includes(way.way);
-    const spot = back ? { x: token._source.x, y: token._source.y, aside: false } : freePlace(token, { level: to, elevation, floor }, { leaving, taken });
-    if ( !spot ) { said.push(loc(WHY.noPlace, { name: token.name })); leaving.delete(token); continue; }
-    taken.push({ token, place: { x: spot.x, y: spot.y, elevation, level: to.id } });
-    leave.push({ ...way, x: spot.x, y: spot.y, aside: spot.aside });
+    const { token, floor } = way, back = way.held || ["throw", "rise"].includes(way.way);
+    const spot = back ? { x: token._source.x, y: token._source.y, aside: false } : place ? arrivalFor(token, place, { leaving, taken })
+      : freePlace(token, { level: way.to, elevation: way.elevation, floor }, { leaving, taken });
+    if ( !spot ) { said.push(loc(WHY.noPlace, { name: token.name, distance: length(feetToSceneUnits(REACH, scene.grid.units), token) })); leaving.delete(token); continue; }
+    const goes = { ...way, ...spot, from: scene.levels.get(token._source.level) ?? scene.initialLevel };
+    taken.push({ token, place: { x: goes.x, y: goes.y, elevation: goes.elevation, level: goes.to.id } });
+    leave.push(goes);
   }
   return { leave, said };
 }
@@ -150,35 +129,10 @@ function heightFor(token, { move, by, level }) {
 /*  The move, then the fall                     */
 /* -------------------------------------------- */
 
-/** The moves a trap made, and the traps that took that creature in a row: it is not taken twice by the same one (`carriedBy`). */
-const carried = new Map();
-export const carriedBy = movement => carried.get(movement) ?? new Set();
-
-/** Foundry's own steps: « fall » straight down; « displace » goes through walls and floors, at no cost. */
-function stepsOf({ way, token, x, y, elevation, top, to, aside }) {
-  const level = (to.id !== token._source.level) ? { level: to.id } : {};
-  if ( way === "throw" ) return [{ action: "displace", elevation: top }, { action: "fall", elevation }];
-  return [(way === "fall") && !aside ? { action: "fall", elevation, ...level } : { action: "displace", x, y, elevation, ...level }];
-}
-
-/** Moves one creature; null when Foundry or a module refused it. */
-async function send(h, way, chain) {
-  const { token, distance } = way, id = foundry.utils.randomID(), falls = ["fall", "throw"].includes(way.way);
-  if ( way.held && (token._source.elevation === way.elevation) ) return way;
-  carried.set(id, new Set([...chain, h.uuid]));
-  try {
-    await token.move(stepsOf(way), { id, ...((way.way === "throw") ? {} : { animate: false }), ...(falls ? { dnd5e: { fall: { distance } } } : {}) });
-  } catch(err) { log.warn(`trap: ${token.name} was not moved:`, err.message); }
-  setTimeout(() => carried.delete(id), 10000);   // its entries were heard long before
-  if ( Math.abs(token._source.elevation - way.elevation) < 0.01 ) return way;
-  tellGMs(loc("TrapMoves.Refused", { name: token.name }));
-  return null;
-}
-
 /** TRP-249: the damage of the fall is dnd5e's, on its own card, which the engine plays. */
 async function land({ token, distance }, { counted, hurt, seen }) {
   if ( counted ) {
-    if ( hurt && !token.actor.system.traits?.ci?.value?.has("prone") ) await token.actor.toggleStatusEffect("prone", { active: true });
+    if ( await hurt() && !token.actor.system.traits?.ci?.value?.has("prone") ) await token.actor.toggleStatusEffect("prone", { active: true });
     return;
   }
   // dnd5e measures a fall in the units of the scene viewed.
@@ -192,33 +146,35 @@ async function land({ token, distance }, { counted, hurt, seen }) {
 
 const length = (distance, token) => dnd5e.utils.formatLength(Math.round(distance * 10) / 10, token.parent.grid.units);
 
-const SAID = { fall: "TrapMoves.Said.fall", throw: "TrapMoves.Said.throw", lift: "TrapMoves.Said.lift", rise: "TrapMoves.Said.rise" };
+const SAID = { fall: "TrapMoves.Said.fall", throw: "TrapMoves.Said.throw", lift: "TrapMoves.Said.lift", rise: "TrapMoves.Said.rise", away: "TrapMoves.Said.away" };
 
 /**
  * TRP-245: what happened, to those who read the trap's card, with no place named; where, to the GMs alone. A creature the players do not
  * see is not named to them: a message, even whispered, reaches every browser.
  */
 async function tellMoved(h, { way, token, distance, from, to, aside, held }) {
-  const line = loc(SAID[way], { name: token.name, distance: length(distance, token) });
+  const away = way === "away", line = loc(SAID[way], { name: token.name, ...(away ? {} : { distance: length(distance, token) }) });
   if ( !token.hidden ) await ChatMessage.implementation.create({ speaker: { alias: publicTitle(h) },
-    content: `<p><i class="fa-solid fa-arrows-up-down"></i> ${foundry.utils.escapeHTML(line)}</p>`, flags: { [MODULE_ID]: { trapMoved: true } } });
-  const where = [...((from !== to) ? [loc("TrapMoves.Where.level", { name: token.name, level: to.name })] : []), ...(aside ? [loc("TrapMoves.Where.aside", { name: token.name })] : [])];
+    content: `<p><i class="fa-solid ${away ? "fa-person-from-portal" : "fa-arrows-up-down"}"></i> ${foundry.utils.escapeHTML(line)}</p>`, flags: { [MODULE_ID]: { trapMoved: true } } });
+  const where = [...(away ? [loc("TrapMoves.Where.away", { name: token.name })] : []), ...((from !== to) ? [loc("TrapMoves.Where.level", { name: token.name, level: to.name })] : []), ...(aside ? [loc("TrapMoves.Where.aside", { name: token.name })] : [])];
   if ( held ) where.push(loc("TrapMoves.Where.held", { name: token.name }));
   if ( token.hidden ) where.unshift(line);
   if ( where.length ) tellGMs(where.join(" "), { group: "trapMoves", key: token.uuid });
 }
 
-/** TRP-246: a trap just placed (dropped, pasted from another scene) on a scene that has no level to move its victims to. */
-function onCreateToken(token) {
+/** TRP-246: a trap just placed (dropped, pasted from another scene) on a scene that has no level or no arrival to move its victims to. */
+function onCreateToken(token, options) {
   if ( !isActiveGM() || !isTrapToken(token) ) return;
   const h = trapHandle(token), move = normalizeMove(h?.trap.move), why = (h && !isHazard(h.trap)) ? moveProblem(move, placeOf(token)) : null;
-  if ( !why || (why === "feet") ) return;
+  if ( !why || (why === "feet") || ((why === "arrival") && options?.dloDropped) ) return;   // dropped: its arrival is asked (runtime/trap-arrival.mjs)
+  if ( why === "arrival" ) return void tellGMs(loc("TrapMoves.ChooseArrival", { trap: nameOf(h) }), { permanent: true, group: "trapMovesLevel", key: token.uuid });
   // Every scene's first level has the same id: a level of another scene may be one here, on the wrong side of the trap.
   const text = (move.to === "level") ? loc("TrapMoves.ChooseLevel", { trap: nameOf(h) }) : loc("TrapMoves.NoWay", { trap: nameOf(h), why: loc((why === "noBelow") ? "TrapMoves.Problem.noBelow" : "TrapMoves.Problem.noAbove") });
   tellGMs(text, { permanent: true, group: "trapMovesLevel", key: token.uuid });
 }
 
 export function registerTrapMoves() {
-  route(RESOLUTION_HOOK, "trap: whom it got", onResolution);
+  registerTrapVerdict();
+  registerTrapSend();
   route("createToken", "trap: a level to choose", onCreateToken);
 }

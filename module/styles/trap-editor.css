@@ -92,3 +92,8 @@
 
 /* TRP-153 — « Destructible »: its fields under the box. */
 .dlo-trap-editor .dlo-trap-body > [data-fold]:not([hidden]) { display: flex; flex-direction: column; gap: 6px; }
+/* TRP-255: where a trap teleports, its words then its buttons; on two lines when they do not fit. */
+.dlo-trap-arrival .form-fields { flex-wrap: wrap; justify-content: flex-end; }
+.dlo-trap-arrival .dlo-arrival-said { flex: 1 1 auto; }
+.dlo-trap-arrival .dlo-arrival-buttons { display: flex; flex: none; gap: 6px; }
+.dlo-trap-arrival .dlo-arrival-buttons button { width: auto; white-space: nowrap; }

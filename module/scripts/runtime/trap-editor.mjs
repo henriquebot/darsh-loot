@@ -24,6 +24,7 @@ import { exportTrapFile, resolveImport, saveDraft } from "./trap-export.mjs";
 import { convertSource } from "./trap-source-region.mjs";
 import { dropBorn, saveSimple } from "./trap-simple.mjs";
 import { saveKind } from "./trap-kind.mjs";
+import { pickForWindow, showArrival } from "./trap-arrival.mjs";
 
 /**
  * Writes the window's changes on the carrier. Refused (false) without the right to; a failed write is undone and told to the GM.
@@ -89,6 +90,9 @@ export function openTrapEditor(doc, { enabled=false, undo=null, putInPlay=null }
     keepZones: () => keepActorZones(carrier.doc),
     takeZones: async () => ((await takeActorZones(carrier.doc)) ? carrierOf(carrier.doc)?.draft ?? null : null),
     undoDraw: (parts, initial) => undoDraw(carrier.doc, parts, initial),
+    pickArrival: app => pickForWindow(carrier, app),   // TRP-255
+    showArrival,
+    followArrival: () => redrawHighlight(),
     // TRP-123: the window is gone — its trap goes back to the lines of the game view.
     clearPreview: () => { clearAreaPreview(); redrawHighlight(); },
     editOnScene: (elements, app, keep) => editOnScene(carrier.doc, elements, app, keep),

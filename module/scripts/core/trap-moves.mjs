@@ -1,36 +1,51 @@
 /**
- * TRP-239 to TRP-254: what a trap does to the place of its victims — they fall, or they are raised. Pure: the setting, what is missing in
- * it, and who is moved once the dice are rolled. Where a creature ends is core/trap-fall.mjs and core/trap-landing.mjs.
+ * TRP-239 to TRP-260: what a trap does to the place of its victims — they fall, they are raised, or they are teleported. Pure: the setting,
+ * what is missing in it, and who is moved once the dice are rolled. Where a creature ends is core/trap-fall.mjs and core/trap-landing.mjs.
  *
  * The setting, `move`:
- * - `dir`: "none" | "down" | "up";
+ * - `dir`: "none" | "down" | "up" | "away" (teleported);
  * - `to`: "feet" (a distance, always kept in feet), "below" / "above" (the next level, counted from the victim) or "level" (one given
- *   level of this scene, `level`: its id — never on a trap actor, nor in a file, where "level" stays to be completed);
+ *   level of this scene, `level`: its id — never on a trap actor, nor in a file, where "level" stays to be completed); unread for "away";
+ * - `place`: where "away" goes (TRP-255), `{ scene, level, x, y, width, height }` in pixels, a point when it has no size; null: to be
+ *   chosen. It belongs to one scene, whose id it keeps: every scene's first level has the same id. Never on a trap actor, nor in a file;
  * - `always`: even on a successful save (TRP-240);
  * - `counted`: the trap's own damage already is the fall's (TRP-249); null, not said: true for the two pits of the DMG.
  */
 import { isDmgPit } from "./dmg-traps.mjs";
 
-export const MOVE_DIRS = Object.freeze(["none", "down", "up"]);
+export const MOVE_DIRS = Object.freeze(["none", "down", "up", "away"]);
 /** The keys of the setting, as they are written one by one. */
-export const MOVE_KEYS = Object.freeze(["dir", "to", "level", "feet", "always", "counted"]);
+export const MOVE_KEYS = Object.freeze(["dir", "to", "level", "feet", "place", "always", "counted"]);
 /** The goals each direction offers, a given level aside. */
-export const MOVE_GOALS = Object.freeze({ none: [], down: ["feet", "below"], up: ["feet", "above"] });
+export const MOVE_GOALS = Object.freeze({ none: [], down: ["feet", "below"], up: ["feet", "above"], away: [] });
 /** The distance: what can be typed, in any unit. */
 export const MOVE_BOUNDS = Object.freeze({ min: 1, max: 1000 });
 
 const NEXT = { down: "below", up: "above" };
+
+/** A place as stored, or null. */
+function normalizePlace(raw) {
+  const { scene, level } = raw ?? {}, [x, y, width, height] = ["x", "y", "width", "height"].map(k => Number(raw?.[k] ?? NaN));
+  if ( !scene || !level || (typeof scene !== "string") || (typeof level !== "string") || ![x, y, width, height].every(Number.isFinite) ) return null;
+  return { scene, level, x, y, width: Math.max(0, width), height: Math.max(0, height) };
+}
 
 /** The complete setting: what is absent or unknown reads as « moves nobody ». */
 export function normalizeMove(raw) {
   const dir = MOVE_DIRS.includes(raw?.dir) ? raw.dir : "none", feet = Number(raw?.feet);
   const to = ["below", "above"].includes(raw?.to) ? (NEXT[dir] ?? raw.to) : (raw?.to === "level") ? "level" : "feet";
   return { dir, to, level: (typeof raw?.level === "string") ? raw.level : "", feet: (raw?.feet && (feet > 0) && Number.isFinite(feet)) ? feet : null,
-    always: raw?.always === true, counted: (typeof raw?.counted === "boolean") ? raw.counted : null };
+    place: normalizePlace(raw?.place), always: raw?.always === true, counted: (typeof raw?.counted === "boolean") ? raw.counted : null };
 }
 
 /** Does this trap move its victims? */
 export const movesVictims = trap => normalizeMove(trap?.move).dir !== "none";
+
+/** TRP-260: where it teleports on this scene, or null: chosen on another one, or not yet. */
+export const arrivalOn = (move, scene) => (((move.dir === "away") && (move.place?.scene === scene)) ? move.place : null);
+
+/** Does this activity deal damage of its own? */
+export const dealsDamage = activity => !!activity?.damage?.parts?.length || !!(activity?.damage?.includeBase && activity.item?.system.damage?.base?.formula);
 
 /** Is the fall already in the trap's damage? Said by the GM, else true for the DMG's two pits. `sources`: the actor's uuid and those it comes from. */
 export const fallCounted = (move, sources=[]) => (move.dir === "down") && (move.counted ?? sources.some(isDmgPit));
@@ -54,12 +69,13 @@ export function setMoveValue(move, key, value) {
 /**
  * What prevents this movement, or null (TRP-254). None can be forced: there is nowhere to go.
  * @param {object} move
- * @param {{ levels: { id: string, base: number }[], here: { min: number, max: number } }|null} place  the levels of the trap's scene and the
- *   base of its own (several: the lowest and the highest); null: a trap actor, on no scene
- * @returns {"feet"|"level"|"noBelow"|"noAbove"|"notLower"|"notHigher"|null}
+ * @param {{ scene: string, levels: { id: string, base: number }[], here: { min: number, max: number } }|null} place  the trap's scene, its
+ *   levels and the base of its own (several: the lowest and the highest); null: a trap actor, on no scene
+ * @returns {"feet"|"arrival"|"level"|"noBelow"|"noAbove"|"notLower"|"notHigher"|null}
  */
 export function moveProblem(move, place=null) {
   if ( move.dir === "none" ) return null;
+  if ( move.dir === "away" ) return (!place || place.levels.some(l => l.id === arrivalOn(move, place.scene)?.level)) ? null : "arrival";
   const down = move.dir === "down";
   if ( move.to === "feet" ) return ((move.feet > 0) && (move.feet <= MOVE_BOUNDS.max)) ? null : "feet";
   if ( !place ) return null;
