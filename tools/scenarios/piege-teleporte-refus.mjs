@@ -5,7 +5,11 @@
  *     arrival, the trap goes off without it and says so; chosen from the menu: written, the chip is clean;
  *  3. pasted on the same scene: its place is kept; on another scene, whose level has the same id: none, the GM is told;
  *  4. the whole scene duplicated: the arrival is on the new one;
- *  5. the trap moved: its arrival stays where it is (TRP-247).
+ *  5. that other scene duplicated in its turn: the trap pasted there still has no arrival, in its data too;
+ *  6. the trap moved: its arrival stays where it is (TRP-247);
+ *  7. a creature already on the square of arrival: it stays, the GM is told at once, nothing in the chat;
+ *  8. the trap's window closed while the arrival is chosen: the banner goes with it;
+ *  9. « Every trap of this kind »: the GM is told which other traps now lack their arrival.
  */
 import { trapMovesScene } from "../lib/trap-moves-scene.mjs";
 import { ARRIVAL } from "../lib/trap-arrival-page.mjs";
@@ -43,13 +47,32 @@ export default {
       const [same] = await scene.createEmbeddedDocuments("Token", [{ ...data, x: 200, y: 200 }]); await wait(1500); const kept = trapHandle(same).trap.move.place;
       const other = await Scene.create({ name: "DAS arrival elsewhere", width: 1500, height: 1500, padding: 0, grid: { size: 100, distance: 5 } }), level = other.levels.contents[0].id; let r = null, lacks = null;
       r = await during(async () => { const [t] = await other.createEmbeddedDocuments("Token", [{ ...data, x: 200, y: 200, level }]); await wait(1500); const { moveToComplete } = await import(S + "adapter/trap-arrival.mjs"); lacks = moveToComplete(trapHandle(t)); });
-      const twin = await scene.clone({ name: "DAS arrival twin" }, { save: true }); await wait(2000); const t2 = twin.tokens.get(args.trap); return { sameLevel: level === first, kept, notes: r.notes, lacks, asks: text("TrapMoves.ChooseArrival").split("}")[1].slice(0, 30), twin: twin.id, there: t2 ? trapHandle(t2).trap.move.place : "no such token" };`, { dropped: dropped.dropped });
+      const raw = other.tokens.contents[0].toObject().flags[L].trap.move.place ?? null, copy = await other.clone({ name: "DAS arrival elsewhere twin" }, { save: true }); await wait(2000);
+      const c = copy.tokens.contents[0], { moveToComplete: incomplete } = await import(S + "adapter/trap-arrival.mjs"), copied = { place: trapHandle(c).trap.move.place ?? null, lacks: incomplete(trapHandle(c)) };
+      const twin = await scene.clone({ name: "DAS arrival twin" }, { save: true }); await wait(2000); const t2 = twin.tokens.get(args.trap); return { raw, copied, sameLevel: level === first, kept, notes: r.notes, lacks, asks: text("TrapMoves.ChooseArrival").split("}")[1].slice(0, 30), twin: twin.id, there: t2 ? trapHandle(t2).trap.move.place : "no such token" };`, { dropped: dropped.dropped });
     ctx.log(`pasted: ${show(pasted)}`);
     ctx.expect(pasted.kept?.x === 1350, "pasted on the same scene: its place is kept");
     ctx.expect(pasted.sameLevel && pasted.lacks && pasted.notes.includes(pasted.asks), "on another scene, its first level of the same id: no arrival, the GM is told");
     ctx.expect(pasted.there?.scene === pasted.twin && pasted.there.x === 1350, `the scene duplicated: the arrival is on the new one (${show(pasted.there)})`);
 
+    ctx.expect(pasted.raw === null && pasted.copied.place === null && pasted.copied.lacks, `that scene duplicated: the trap pasted there still has no arrival (${show([pasted.raw, pasted.copied])})`);
+
     const moved = await gm(`args.trap = args.dropped; const before = show(settings().move.place); function show(v) { return JSON.stringify(v); } await trap().update({ locked: false }); await trap().update({ x: 600, y: 1200, rotation: 90 }, { animate: false }); await wait(800); return { same: show(settings().move.place) === before, x: trap()._source.x };`, { dropped: dropped.dropped });
     ctx.expect(moved.same && moved.x === 600, "the trap moved and turned: its arrival does not follow");
+
+    const here = await gm(`await onLevel(args.upper); await moving({ dir: "away", place: placeAt(1350, 1250) }); await put(walker(), 1300, 1200); await put(hero(), 700, 300); await launches("utility"); const r = await fire([walker(), hero()], 4000); return { ...r, at: [at(walker()), at(hero())], why: text("TrapMoves.Stays.already").replace("{name}", walker().name), held: text("TrapMoves.Refused").split("}")[1].slice(0, 20) };`);
+    ctx.log(`already there: ${show(here)}`);
+    ctx.expect(here.at[0].x === 1300 && here.at[0].y === 1200 && here.notes.includes(here.why) && !here.notes.includes(here.held) && here.moved.length === 1, "already on the square of arrival: it stays, the GM is told why, the chat speaks of the other alone");
+    ctx.expect(here.at[1].x !== 700 && (here.at[1].x !== 1300 || here.at[1].y !== 1200), "the other lands beside it");
+
+    const shut = await gm(`await openWindow(); await ask(); const was = !!banner(); await app().close({ force: true }); await wait(600); return { was, left: !!banner(), state: arrivalPickState() };`);
+    ctx.expect(shut.was && !shut.left && shut.state === null, `the window closed during the choice: the banner goes with it (${show(shut)})`);
+
+    const kind = await gm(`const { saveKind } = await import(S + "runtime/trap-kind.mjs"), { carrierOf } = await import(S + "adapter/trap-carrier.mjs"); await moving({ dir: "none" }); const all = game.scenes.contents.flatMap(x => x.tokens.contents).filter(t => (t.actorId === trap().actorId) && (t !== trap()) && trapHandle(t));
+      for ( const t of all ) await trapHandle(t).update({ "move.dir": "none", "move.place": null });
+      const carrier = carrierOf(trap()), initial = carrier.draft, draft = foundry.utils.deepClone(initial); Object.assign(draft.move, { dir: "away", place: placeAt(1350, 1250) });
+      const r = await during(() => saveKind(carrier, initial, draft, null, async () => { await h().update({ "move.dir": "away", "move.place": draft.move.place }); return true; })); return { notes: r.notes, n: all.length, dirs: all.map(t => trapHandle(t).trap.move.dir), lead: text("TrapMoves.KindToComplete").split("{")[0], elsewhere: all.some(t => t.parent !== scene) };`);
+    ctx.log(`every trap of this kind: ${show(kind)}`);
+    ctx.expect(kind.n > 0 && kind.elsewhere && kind.dirs.every(d => d === "away") && kind.notes.includes(kind.lead) && kind.notes.includes("DAS arrival elsewhere"), "every trap of this kind: the GM is told which ones lack their arrival, with their scene");
   }
 };

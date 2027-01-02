@@ -76,10 +76,17 @@ async function moveVictims(h, touched, ear, { activity=null, origin=null, chain=
   // The damage may be applied by the GM's hand, after the move: who was hurt is known once the engine has nothing more to say.
   const last = (counted && verdict && !verdict.final) ? verdictOf(ear, { origin, rule }, { last: true }) : verdict;
   const landed = async way => { if ( ["fall", "throw"].includes(way.way) ) await land(way, { counted, seen, hurt: async () => !!(await last)?.targets.some(t => t.hurt && (t.token === way.token.uuid)) }); };
-  const late = async way => { await tellMoved(h, way); await landed(way); };
-  const gone = (await Promise.all(leave.map(way => send(h, way, chain, way => late(way).catch(err => log.error(`trap ${h.name}: what follows its move:`, err)))))).filter(Boolean);
-  for ( const way of gone ) await tellMoved(h, way);
-  for ( const way of gone ) await landed(way);
+  // One after the other as each is made: one held back does not hold the others. A counted fall waits for the engine, apart.
+  const wrong = err => log.error(`trap ${h.name}: what follows its move:`, err), ends = [];
+  let line = Promise.resolve();
+  const follow = way => (line = line.then(async () => {
+    await tellMoved(h, way);
+    const end = landed(way).catch(wrong);
+    if ( counted ) ends.push(end);
+    else await end;
+  }).catch(wrong));
+  await Promise.all(leave.map(way => send(h, way, chain, follow).then(made => made ? follow(made) : null)));
+  await Promise.all(ends);
   await last;
 }
 
@@ -91,7 +98,7 @@ async function moveVictims(h, touched, ear, { activity=null, origin=null, chain=
 const nextAbove = (scene, level) => scene.levels.get(levelsOf(scene).find(l => l.base > level.elevation.base)?.id) ?? null;
 
 const WHY = { flies: "TrapMoves.Stays.flies", noBelow: "TrapMoves.Stays.noBelow", noAbove: "TrapMoves.Stays.noAbove", notLower: "TrapMoves.Stays.notLower",
-  notHigher: "TrapMoves.Stays.notHigher", ceiling: "TrapMoves.Stays.ceiling", noPlace: "TrapMoves.Stays.noPlace" };
+  notHigher: "TrapMoves.Stays.notHigher", ceiling: "TrapMoves.Stays.ceiling", noPlace: "TrapMoves.Stays.noPlace", already: "TrapMoves.Stays.already" };
 
 /** Where each victim goes, none on another's place, and why some stay. */
 function planAll(h, victims, { move, level, place }) {
@@ -104,6 +111,12 @@ function planAll(h, victims, { move, level, place }) {
     const spot = back ? { x: token._source.x, y: token._source.y, aside: false } : place ? arrivalFor(token, place, { leaving, taken })
       : freePlace(token, { level: way.to, elevation: way.elevation, floor }, { leaving, taken });
     if ( !spot ) { said.push(loc(WHY.noPlace, { name: token.name, distance: length(feetToSceneUnits(REACH, scene.grid.units), token) })); leaving.delete(token); continue; }
+    // Already on the square it would arrive on: Foundry makes no such move, and nothing is seen.
+    if ( place && (spot.x === token._source.x) && (spot.y === token._source.y) && (Math.abs(spot.elevation - token._source.elevation) < 0.01) && (spot.to.id === token._source.level) ) {
+      said.push(loc(WHY.already, { name: token.name }));
+      taken.push({ token, place: { x: spot.x, y: spot.y, elevation: spot.elevation, level: spot.to.id } });
+      continue;
+    }
     const goes = { ...way, ...spot, from: scene.levels.get(token._source.level) ?? scene.initialLevel };
     taken.push({ token, place: { x: goes.x, y: goes.y, elevation: goes.elevation, level: goes.to.id } });
     leave.push(goes);

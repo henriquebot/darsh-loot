@@ -54,8 +54,19 @@ export default {
     ctx.log(`gone: ${show(gone)}`);
     ctx.expect(gone.at.x === 1600 && gone.at.y === 1000 && gone.at.e === 20 && gone.at.hp === gone.before.hp && !gone.falls.length && !gone.at.falling && !gone.at.prone, "the hero is on the square chosen, no fall, unharmed");
     ctx.expect(gone.moved.length === 1 && gone.moved[0].text === gone.said && gone.notes.includes(gone.where), `the chat names no place, the GM is told (${gone.moved[0]?.text})`);
-    const heard = await player(`return { at: [trap() && scene.tokens.get(args.hero)._source.x], chat: game.messages.contents.filter(m => m.visible && m.flags[L]?.trapMoved).map(m => m.content.replace(/<[^>]*>/g, "").trim()).pop(), notes: document.querySelector("#notifications")?.textContent ?? "" };`);
+    const heard = await player(`const me = scene.tokens.get(args.hero); await until(() => me.object && Math.abs(me.object.position.x - 1600) < 1, 5000); return { at: [me._source.x, me._source.y, me._source.level], drawn: me.object ? [Math.round(me.object.position.x), Math.round(me.object.position.y)] : null, chat: game.messages.contents.filter(m => m.visible && m.flags[L]?.trapMoved).map(m => m.content.replace(/<[^>]*>/g, "").trim()).pop(), notes: document.querySelector("#notifications")?.textContent ?? "" };`);
     ctx.expect(heard.chat === gone.said && !heard.notes.includes(gone.where), `the player reads it in the chat, and no more (${show(heard)})`);
+
+    ctx.expect(show(heard.at) === show([1600, 1000, s.upper]) && show(heard.drawn) === show([1600, 1000]), `on the player's screen the hero is on its new square (${show([heard.at, heard.drawn])})`);
+    const below = await gm(`await moving({ dir: "away", place: placeAt(1250, 1250, 0, 0, args.lower) }); const r = await fire([hero()]); return { ...r, at: at(hero()), view: canvas.level.id };`);
+    const seen = await player(`await until(() => canvas.ready && !canvas.loading && (canvas.level?.id === args.lower), 8000); await wait(500); const me = scene.tokens.get(args.hero); return { level: canvas.level?.id, visible: !!me.object?.visible, drawn: me.object ? [Math.round(me.object.position.x), Math.round(me.object.position.y)] : null };`);
+    ctx.log(`another level: ${show([below, seen])}`);
+    ctx.expect(below.at.l === s.lower && below.at.e === 0 && below.at.x === 1200 && !below.falls.length && !below.at.falling && below.view === s.upper, "to another level: on its floor, no fall, the GM's view stays");
+    ctx.expect(seen.level === s.lower && seen.visible && show(seen.drawn) === show([1200, 1200]), `the player's view follows their hero (${show(seen)})`);
+    const undone = await gm(`await moving({ dir: "away", place: placeAt(1650, 1050) }); await put(hero(), 700, 700); await put(walker(), 900, 700); await fire([walker()]); const went = at(walker()); canvas.tokens.activate(); let r = null; r = await during(async () => { await canvas.tokens.undoHistory(); await wait(4000); }); return { went, back: at(walker()), moved: r.moved, falls: r.falls, pending: movesPending() };`, {}, 60000);
+    ctx.log(`undone: ${show(undone)}`);
+    ctx.expect(undone.went.x === 1600 && undone.back.x === 900 && undone.back.y === 700 && !undone.moved.length && !undone.falls.length && !undone.pending, "Ctrl+Z on a teleport: it is back on its square, nothing more is said or rolled");
+    await gm(`await onLevel(args.upper); await put(hero(), 1600, 1000); await put(walker(), 800, 300); return true;`);
 
     const fight = await gm(`
       await put(hero(), 700, 700); await put(walker(), 800, 700); await walker().update({ disposition: -1 }); await hero().update({ disposition: 1 });

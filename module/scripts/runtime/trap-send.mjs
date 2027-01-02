@@ -32,14 +32,21 @@ const there = ({ x, y, elevation, to, token }) => near(token._source.elevation, 
 /** The moves asked and not seen yet. */
 const watched = new Set();
 
-/** A move that was made: one of those waited for? A fall only by a falling step — not by a GM who sets the token down there. */
+/** Those that only a « displace » makes: a GM's hand, or a walk, may end on the same square. */
+const JUMPS = new Set(["away", "lift"]);
+
+/**
+ * A move that was made: one of those waited for? Never one of a hand (mouse, keys, sheet, HUD, undo): what the engine or a module makes
+ * again is an "api" move. A fall only by a falling step, a teleport or a lift only by a displacement.
+ */
 function onMoveToken(token, movement) {
+  if ( movement.method !== "api" ) return;
   for ( const watch of watched ) {
     if ( watch.way.token !== token ) continue;
     const { way } = watch, steps = movement.passed.waypoints;
     watch.up ||= (way.way !== "throw") || steps.some(w => near(w.elevation, way.top));
-    const fell = !watch.falls || (steps.at(-1)?.action === "fall");
-    if ( !watch.up || !fell || !there(way) ) continue;
+    const last = steps.at(-1)?.action, same = watch.falls ? (last === "fall") : (!JUMPS.has(way.way) || (last === "displace"));
+    if ( !watch.up || !same || !there(way) ) continue;
     watched.delete(watch);
     if ( movement.id !== watch.id ) carry(movement.id, watch.chain);
     watch.made();

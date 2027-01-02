@@ -7,8 +7,10 @@ import { arrivalOn, normalizeMove } from "../core/trap-moves.mjs";
 import { isHazard } from "../core/hazards.mjs";
 import { allTraps, ownTrapName, trapHandle } from "../adapter/trapped.mjs";
 import { route } from "./router.mjs";
+import { tellGMs } from "./feedback.mjs";
 import { openWindowOf } from "./trap-editor.mjs";
-import { pickArrival, registerArrivalPick } from "./trap-arrival-pick.mjs";
+import { arrivalPickState, pickArrival, registerArrivalPick } from "./trap-arrival-pick.mjs";
+import { giveUpQuickZones } from "./trap-quick-state.mjs";
 
 const nameOf = h => sentence(h.name || ownTrapName(h) || loc("TrapZone.ThisTrap"));
 /** Does this trap teleport, without knowing where on its scene? */
@@ -35,10 +37,13 @@ export async function askArrival(token) {
 export const arrivalEntries = h => ((lacksArrival(h) && (h.scene === canvas.scene) && !openWindowOf(h.doc))
   ? [{ icon: "fa-solid fa-person-from-portal", label: loc("TrapMoves.Choose"), run: () => { choose(h, false).catch(err => ui.notifications.warn(loc("Notice.Refused", { reason: err.message }))); } }] : []);
 
-/** From the trap's window, which steps aside. */
+/** From the trap's window, which steps aside. Closed meanwhile, it takes the banner with it: nobody would write the arrival. */
 export async function pickForWindow(carrier, app) {
+  const { uuid } = carrier.doc, gone = () => { if ( arrivalPickState()?.uuid === uuid ) giveUpQuickZones(); };
   await app.minimize();
-  const place = await pickArrival({ uuid: carrier.doc.uuid, name: app.draft.label || nameOf({ name: carrier.doc.name }) });
+  app.addEventListener("close", gone, { once: true });
+  const place = app.rendered ? await pickArrival({ uuid, name: app.draft.label || nameOf({ name: carrier.doc.name }) }) : null;
+  app.removeEventListener("close", gone);
   if ( app.rendered ) await app.maximize();
   return place;
 }
@@ -62,7 +67,25 @@ async function onCreateScene(scene, options, userId) {
   }
 }
 
+/**
+ * A trap pasted from another scene: its arrival there is forgotten, not only unread — this scene duplicated later would take it for its own.
+ * By the GM who pasted it. A trap token's GMs are told by runtime/trap-moves.mjs; the others are told here.
+ */
+async function onCreateCarrier(doc, options, userId) {
+  if ( (userId !== game.user.id) || !game.user.isGM || !doc.parent ) return;
+  const scene = (doc.documentName === "RegionBehavior") ? doc.parent.parent : doc.parent;
+  for ( const h of allTraps(scene) ) {
+    if ( (h.doc !== doc) && (h.doc.parent !== doc) ) continue;
+    const move = normalizeMove(h.trap.move);
+    if ( !move.place || (move.place.scene === scene.id) ) continue;
+    try { await h.update({ "move.place": null }); }
+    catch(err) { log.warn(`trap ${nameOf(h)}: its arrival on another scene was not forgotten:`, err.message); }
+    if ( (doc.documentName !== "Token") && lacksArrival(h) ) tellGMs(loc("TrapMoves.ChooseArrival", { trap: nameOf(h) }), { permanent: true, group: "trapMovesLevel", key: h.doc.uuid });
+  }
+}
+
 export function registerTrapArrival() {
   registerArrivalPick();
+  for ( const type of ["Token", "Region", "RegionBehavior", "Wall"] ) route(`create${type}`, "trap: an arrival of another scene is forgotten", onCreateCarrier);
   route("createScene", "trap: its arrival follows its scene", onCreateScene);
 }

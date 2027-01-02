@@ -7,6 +7,9 @@ import { draftChanges } from "../core/trap-draft.mjs";
 import { changesFor, kindChanges, prototypeWrites } from "../core/trap-kind.mjs";
 import { mergeSimple } from "../core/simple-trap.mjs";
 import { operation, updateWithin } from "../adapter/ledger.mjs";
+import { trapHandle } from "../adapter/trapped.mjs";
+import { moveToComplete } from "../adapter/trap-arrival.mjs";
+import { tellGMs } from "./feedback.mjs";
 import { siblingTraps, simpleTrapOf, updateSimpleTrap } from "../adapter/simple-trap-edit.mjs";
 
 const unlinked = h => (h.kind === "token") && !h.doc.isLinked;
@@ -51,5 +54,12 @@ export async function saveKind(carrier, initial, draft, simple, save) {
   });
   log.info(`trap kind ${base.name}: ${[...Object.keys(changes), ...(simple ? ["the simple form"] : [])].join(", ")} on ${siblings.length} other trap(s)`);
   if ( siblings.length ) ui.notifications.info(loc((siblings.length === 1) ? "TrapScope.DoneOne" : "TrapScope.DoneMany", { n: siblings.length }));
+  if ( Object.keys(changes).some(k => k.startsWith("move.")) ) tellIncomplete(siblings);
   return saved;
+}
+
+/** TRP-246: an arrival or a level belongs to one scene, so it is not written on the others: which ones now lack theirs. */
+function tellIncomplete(siblings) {
+  const lacking = siblings.map(h => trapHandle(h.doc)).filter(h => h && moveToComplete(h));
+  if ( lacking.length ) tellGMs(loc("TrapMoves.KindToComplete", { traps: lacking.map(h => loc("TrapMoves.OnScene", { trap: h.name || h.doc.name || loc("TrapZone.ThisTrap"), scene: h.scene.name })).join(", ") }), { permanent: true, group: "trapMovesLevel", key: "kind" });
 }

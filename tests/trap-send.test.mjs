@@ -56,7 +56,7 @@ describe("a move", () => {
   const level = { id: "hall" };
   /** A token; `move` makes it, or refuses it. */
   const creature = (move, elevation=20) => { const token = { uuid: "t", name: "Ann", _source: { x: 0, y: 0, elevation, level: "hall" } }; token.move = vi.fn(async (steps, options) => move(token, steps, options)); return token; };
-  const made = (token, steps, id="other") => { Object.assign(token._source, steps.at(-1)); routes.moveToken(token, { id, passed: { waypoints: steps } }); return true; };
+  const made = (token, steps, id="other", method="api") => { Object.assign(token._source, steps.at(-1)); routes.moveToken(token, { id, method, passed: { waypoints: steps } }); return true; };
   const fall = token => ({ way: "fall", token, x: 0, y: 0, elevation: 0, distance: 20, to: level, aside: false });
   const thrown = token => ({ way: "throw", token, x: 0, y: 0, elevation: 20, top: 35, distance: 15, to: level, aside: false });
   const ask = (way, chain=new Set()) => { const late = vi.fn(); let out; send({ uuid: "trap" }, way, chain, late).then(v => { out = v; }); return { late, after: async ms => { await vi.advanceTimersByTimeAsync(ms); return out; } }; };
@@ -104,6 +104,16 @@ describe("a move", () => {
     made(token, [{ action: "displace", elevation: 0 }]);
     await sent.after(0);
     expect(sent.late).not.toHaveBeenCalled();
+  });
+  it("a teleport held back: made again by a displacement; not by a hand, nor by a walk that ends there", async () => {
+    const arrive = { x: 500, y: 0, elevation: 20 };
+    for ( const [action, method, calls] of [["displace", "dragging", 0], ["displace", "undo", 0], ["walk", "api", 0], ["displace", "api", 1]] ) {
+      const token = creature(() => false), sent = ask({ way: "away", token, ...arrive, to: level });
+      expect(await sent.after(4000)).toBeNull();
+      made(token, [{ action, ...arrive }], "again", method);
+      await sent.after(0);
+      expect([action, method, sent.late.mock.calls.length]).toEqual([action, method, calls]);
+    }
   });
   it("Foundry's steps: straight down, aside, thrown, another level", () => {
     const token = creature(() => true), cellar = { id: "cellar" };

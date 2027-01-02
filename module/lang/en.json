@@ -2513,7 +2513,8 @@
         "notLower": "{name} stays in place: that level is not lower.",
         "notHigher": "{name} stays in place: that level is not higher.",
         "ceiling": "{name} stays in place: the ceiling is too low.",
-        "noPlace": "{name} stays in place: no free square where it would arrive, within {distance}."
+        "noPlace": "{name} stays in place: no free square where it would arrive, within {distance}.",
+        "already": "{name} is already where the trap sends its victims."
       },
       "LevelGone": "{trap}: the level of arrival is not on this scene. Nobody is moved: choose it in the trap's settings.",
       "NoDistance": "{trap}: no distance is set. Nobody is moved.",
@@ -2546,6 +2547,8 @@
       },
       "NoArrival": "{trap}: no arrival is chosen on this scene. Nobody is teleported.",
       "ChooseArrival": "{trap}: movement to be completed. Choose the arrival from the trap's menu, or in its settings, under \"And also\".",
+      "KindToComplete": "Movement to be completed on other traps of this kind: {traps}. Choose their arrival or their level in their settings, under \"And also\".",
+      "OnScene": "{trap} (scene \"{scene}\")",
       "PitHint": "This scene has a lower level. If the distance does not reach it, the victim takes the fall but its token stays at the height of the floor and can walk away freely: for a real hole, choose a level."
     },
     "TrapToken": {
