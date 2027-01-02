@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { installFakeFoundry } from "./fake-foundry.mjs";
 import { chosenTrap, sayTrap, setCreatorValue, startCreator, stepProblem, stepsOf, withoutSource } from "../module/scripts/core/trap-creator.mjs";
 import { changesOf, editedSettings, fromTrap, readSpot, readZones, rebase } from "../module/scripts/core/trap-creator-source.mjs";
+import { configureHiddenSkills } from "../module/scripts/core/hidden.mjs";
+import { configureDisarmTools } from "../module/scripts/core/trap-disarm.mjs";
 import { carriedZones, storedZones } from "../module/scripts/core/trap-definition.mjs";
 import { isDuplicate, MODEL_VALUES } from "../module/scripts/core/simple-trap-model.mjs";
 
@@ -46,13 +48,13 @@ describe("what is read of a trap", () => {
       expect(chosenTrap(set(s, { spotDc: "18" })).zones).toEqual(zones);
     }
   });
-  it("a magical trap stays one, and its skill is not offered to others", () => {
+  it("a magical trap keeps its checks until the GM changes them", () => {
     const spot = readSpot(settings({ disarmCheck: "arc", hidden: { skill: "arc", dc: 13 } }));
-    expect(spot).toMatchObject({ skill: "arc", skills: ["prc", "inv", "arc"], tools: "arc" });
+    expect(spot).toMatchObject({ skill: "arc", tools: "arc" });
     const s = copy({ trap: settings({ disarmCheck: "arc", hidden: { skill: "arc", dc: 13 } }) });
     expect(setCreatorValue(setCreatorValue(s, "skill", "prc"), "skill", "arc").spot.skill).toBe("arc");
-    expect(setCreatorValue(s, "tools", "thief")).toBe(s);
-    expect(sayTrap(s, { seen: 9, ids }).at(-1).key).toBe("Say.disarmArcana");
+    expect(chosenTrap(setCreatorValue(s, "tools", "thief")).disarmCheck).toBe("thief");
+    expect(sayTrap(s, { seen: 9, ids }).at(-1)).toMatchObject({ key: "Say.disarm", data: { check: "arc" } });
   });
   it("a trap with no DC to disarm it, or the 1 of a sheet without a check, shows none", () => {
     expect([readSpot(settings({ disarmDc: null })).disarmDc, readSpot(settings({ disarmDc: 1 })).disarmDc]).toEqual(["", ""]);
@@ -131,7 +133,7 @@ describe("a trap changed", () => {
     expect(Object.values(changesOf(s)).some(Boolean)).toBe(false);
   });
   it("only the parts touched are written", () => {
-    expect(Object.keys(editedSettings(set(edit(), { spotDc: "18" })))).toEqual(["disarmDc", "hidden", "rearm", "delay"]);
+    expect(Object.keys(editedSettings(set(edit(), { spotDc: "18" })))).toEqual(["disarmDc", "disarmCheck", "hidden", "rearm", "delay"]);
     const zones = editedSettings(set(edit(), { hits: "single" }));
     expect([Object.keys(zones), zones.effectOn, zones.zones.pieces]).toEqual([["zones", "effectOn"], "cells", [TILE]]);
     expect(editedSettings(set(edit(), { hits: "single", trigger: "single" })).zones).toBe(null);
@@ -152,6 +154,17 @@ describe("the trap changed elsewhere while the window was open", () => {
     expect(saved).toMatchObject({ disarmDc: 20, rearm: "gm", hidden: { dc: 17, radius: 60 }, effectOn: "cells" });
     expect(saved.zones.pieces.map(p => [p.role, p.layout.id])).toEqual([["trigger", "cross"]]);
   });
+  it("TRP-268, TRP-269: the two checks chosen here stay, changed elsewhere meanwhile; left alone, they follow", () => {
+    configureHiddenSkills(() => ({ sur: {}, nat: {}, slt: {} }));
+    configureDisarmTools(() => ({ smith: {} }), id => id);
+    const now = source({ trap: settings({ disarmCheck: "slt", hidden: { enabled: true, skill: "nat", dc: 16, radius: 20 } }) });
+    const chosen = rebase(set(edit(), { skill: "sur", tools: "smith" }), now).state, left = rebase(edit(), now).state;
+    expect([chosen.spot.skill, chosen.spot.tools, left.spot.skill, left.spot.tools]).toEqual(["sur", "smith", "nat", "slt"]);
+    expect(editedSettings(chosen)).toMatchObject({ disarmCheck: "smith", hidden: { skill: "sur" } });
+    configureHiddenSkills(() => ({}));
+    configureDisarmTools(() => ({}), id => id);
+  });
+
   it("another kind of blow meanwhile: kept, unless the blow was changed here too, then it is the one read on the last screen", () => {
     expect(rebase(set(edit(), { name: "Hole" }), source({ values: dart })).state).toMatchObject({ name: "Hole", values: { kind: "attack", bonus: "7" } });
     expect(rebase(set(edit(), { dc: "18" }), source({ values: dart })).state.values).toMatchObject({ kind: "save", dc: "18", formula: "1d10" });

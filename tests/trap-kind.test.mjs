@@ -32,6 +32,11 @@ describe("what belongs to the kind of trap", () => {
     expect(prototypeWrites({ disarmDc: null }, { ...before, disarmDc: null }, "Actor.a")).toEqual({ [`${P}trap.disarmDc`]: null, [`${P}trap.hidden.skill`]: "prc",
       [`${P}trap.hidden.dc`]: 12, [`${P}trap.failure`]: "trigger", [`${P}trapChecksFrom`]: "Actor.a" });
   });
+  it("TRP-269: the disarm check is not read from the sheet: changed, it goes alone, and a DC changed does not bring it", () => {
+    const P = "prototypeToken.flags.darsh-loot.", draft = { ...before, disarmCheck: "smith", disarmDc: 18 };
+    expect(prototypeWrites({ disarmCheck: "smith" }, draft, "Actor.a")).toEqual({ [`${P}trap.disarmCheck`]: "smith" });
+    expect(prototypeWrites({ disarmDc: 18 }, draft, "Actor.a")).not.toHaveProperty([`${P}trap.disarmCheck`]);
+  });
 });
 
 describe("a form's changes carried to another trap of the kind", () => {

@@ -21,9 +21,9 @@ each user's light or dark theme. It brings:
   shot…" gives a cone or a line a fixed direction). It **strikes at once**, resolved by the engine, in a combat as out of
   one: no combat starts, the turn order is not touched. One settings window, in "Basic settings" (DCs, rearming, zones
   with ready-made templates, sound, state) and "Advanced options" (minimum size, detection, disarm check…). Hidden until
-  found (passive Perception in line of sight, or "Search the surroundings"); once spotted, the players see one red outline
+  found (passive Perception, or another skill you pick, in line of sight; or "Search the surroundings"); once spotted, the players see one red outline
   around the squares to avoid, the engine's pathfinding avoids the trigger, and the trap can be disarmed with thieves'
-  tools (or Arcana). Its state shows on the token: hidden, spotted, gone off, disarmed, destroyed or out of play. A trap
+  tools (or the skill or tool you pick). Its state shows on the token: hidden, spotted, gone off, disarmed, destroyed or out of play. A trap
   can be **destructible** (attacked and damaged once spotted) and can **act each round** of a combat, on its own
   initiative. "DAS · Trap" regions placed with earlier versions keep working and can be converted into trap tokens;
 - **mechanisms**: a "DAS · Mechanism" region behavior for levers, buttons and pressure plates — on click (hand cursor,

@@ -183,7 +183,7 @@ describe("trap-export: import onto a window's draft", () => {
 
   it("unknown fields are ignored; a value that does not fit is refused per field, never coerced, never listed as set", () => {
     const odd = { ...parsed, extra: { x: 1 }, settings: { ...parsed.settings, nonsense: 1, disarmDc: 999, activation: "always", rearm: "time",
-      height: "12", hidden: { dc: "abc", foo: 1, found: true, skill: "ath", text: 42 } } };
+      height: "12", hidden: { dc: "abc", foo: 1, found: true, skill: "unknown", text: 42 } } };
     const blank = toDraft("zone", {});
     const plan = importPlan(odd, blank, FOUND);
     expect(plan.draft.nonsense).toBeUndefined();
@@ -296,6 +296,14 @@ describe("trap-export: the imported DCs win over the actor's text (lot 4d review
     expect(keepChecks("zone", draftChanges("zone", before, after), after)["flags.darsh-loot.checksFrom"]).toBe(DMG);
     const dcOnly = { ...before, disarmDc: 9 };
     expect(keepChecks("zone", draftChanges("zone", before, dcOnly), dcOnly)).toEqual(draftChanges("zone", before, dcOnly));
+  });
+
+  it("TRP-16, TRP-269: an actor chosen with another disarm check freezes nothing: the DCs are still read from its text", () => {
+    for ( const kind of ["zone", "door", "container"] ) {
+      const was = toDraft(kind, { disarmDc: 12 }), now = { ...was, actor: DMG, disarmCheck: "arc" }, changes = draftChanges(kind, was, now);
+      expect(Object.keys(changes)).toHaveLength(2);
+      expect(keepChecks(kind, changes, now)).toEqual(changes);
+    }
   });
 
   it("no actor, or a carrier without one (token, prototype): nothing added", () => {
