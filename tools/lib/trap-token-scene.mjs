@@ -121,11 +121,11 @@ export const PREVIEW = `
   }) ?? null;
   const look = () => { const turn = zonesBar()?.querySelector('[data-zones="turn"]'); return zonesBar() && { text: zonesBar().textContent, off: turn.disabled, tip: turn.parentElement.dataset.tooltip, bars: document.querySelectorAll(".dlo-zones-bar").length,
     colors: zonesPreviewState()?.drawn.map(d => d.color.toString(16)), names: zonesPreviewState()?.drawn.map(d => d.label) }; };
-  const mouse = (button, x, y) => {
-    const ev = new PIXI.FederatedPointerEvent(canvas.app.renderer.events), g = canvas.stage.worldTransform.apply(new PIXI.Point(x, y));
-    ev.global.set(g.x, g.y); ev.client.set(g.x, g.y); ev.button = button; ev.target = ev.currentTarget = canvas.stage;
-    ev.nativeEvent = new PointerEvent("pointerdown"); ev.type = "pointerdown"; canvas.stage.emit("pointerdown", ev);
-  };
+  // A whole click, on the page's own canvas: a press never released becomes the core's long press 500 ms later, which a made-up event breaks.
+  const mouse = (button, x, y) => { const p = canvas.clientCoordinatesFromCanvas({ x, y });
+    for ( const [type, b, buttons] of [["pointermove", -1, 0], ["pointerdown", button, button ? 2 : 1], ["pointerup", button, 0]] )
+      canvas.app.view.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: p.x, clientY: p.y, button: b, buttons,
+        pointerId: 1, pointerType: "mouse", isPrimary: true, view: window })); };
   // From the page, as a real key: at the window itself the core would hear it first.
   const escape = () => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
   const announce = (uuid, x, y) => Hooks.call("dropCanvasData", canvas, { type: "Actor", uuid, x, y }, { shiftKey: false }) === false;
