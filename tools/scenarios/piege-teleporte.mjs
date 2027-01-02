@@ -20,6 +20,8 @@ export default {
     const set = await trapMovesScene(ctx, "trap teleports");
     if ( !set ) return;
     const { s, player } = set, gm = (code, extra) => set.gm(ARRIVAL + code, extra), show = v => JSON.stringify(v);
+    /** The player's page has no `until` of its own. */
+    const UNTIL = "const until = async (ok, ms) => { for ( const stop = Date.now() + ms; !ok() && (Date.now() < stop); ) await new Promise(r => setTimeout(r, 50)); };";
     ctx.restore(() => gm(`for ( const c of game.combats.filter(c => c.scene?.id === args.scene) ) await c.delete(); banner()?.querySelector("button").click(); await app()?.close({ force: true }); return true;`));
 
     const chosen = await gm(`await view(); await launches("utility"); await openWindow(); await setField("move.dir", "away"); const none = block(), asked = await ask(), small = app().minimized;
@@ -54,12 +56,12 @@ export default {
     ctx.log(`gone: ${show(gone)}`);
     ctx.expect(gone.at.x === 1600 && gone.at.y === 1000 && gone.at.e === 20 && gone.at.hp === gone.before.hp && !gone.falls.length && !gone.at.falling && !gone.at.prone, "the hero is on the square chosen, no fall, unharmed");
     ctx.expect(gone.moved.length === 1 && gone.moved[0].text === gone.said && gone.notes.includes(gone.where), `the chat names no place, the GM is told (${gone.moved[0]?.text})`);
-    const heard = await player(`const me = scene.tokens.get(args.hero); await until(() => me.object && Math.abs(me.object.position.x - 1600) < 1, 5000); return { at: [me._source.x, me._source.y, me._source.level], drawn: me.object ? [Math.round(me.object.position.x), Math.round(me.object.position.y)] : null, chat: game.messages.contents.filter(m => m.visible && m.flags[L]?.trapMoved).map(m => m.content.replace(/<[^>]*>/g, "").trim()).pop(), notes: document.querySelector("#notifications")?.textContent ?? "" };`);
+    const heard = await player(`${UNTIL} const me = scene.tokens.get(args.hero); await until(() => me.object && Math.abs(me.object.position.x - 1600) < 1, 5000); return { at: [me._source.x, me._source.y, me._source.level], drawn: me.object ? [Math.round(me.object.position.x), Math.round(me.object.position.y)] : null, chat: game.messages.contents.filter(m => m.visible && m.flags[L]?.trapMoved).map(m => m.content.replace(/<[^>]*>/g, "").trim()).pop(), notes: document.querySelector("#notifications")?.textContent ?? "" };`);
     ctx.expect(heard.chat === gone.said && !heard.notes.includes(gone.where), `the player reads it in the chat, and no more (${show(heard)})`);
 
     ctx.expect(show(heard.at) === show([1600, 1000, s.upper]) && show(heard.drawn) === show([1600, 1000]), `on the player's screen the hero is on its new square (${show([heard.at, heard.drawn])})`);
     const below = await gm(`await moving({ dir: "away", place: placeAt(1250, 1250, 0, 0, args.lower) }); const r = await fire([hero()]); return { ...r, at: at(hero()), view: canvas.level.id };`);
-    const seen = await player(`await until(() => canvas.ready && !canvas.loading && (canvas.level?.id === args.lower), 8000); await wait(500); const me = scene.tokens.get(args.hero); return { level: canvas.level?.id, visible: !!me.object?.visible, drawn: me.object ? [Math.round(me.object.position.x), Math.round(me.object.position.y)] : null };`);
+    const seen = await player(`${UNTIL} await until(() => canvas.ready && !canvas.loading && (canvas.level?.id === args.lower), 8000); await new Promise(r => setTimeout(r, 500)); const me = scene.tokens.get(args.hero); return { level: canvas.level?.id, visible: !!me.object?.visible, drawn: me.object ? [Math.round(me.object.position.x), Math.round(me.object.position.y)] : null };`);
     ctx.log(`another level: ${show([below, seen])}`);
     ctx.expect(below.at.l === s.lower && below.at.e === 0 && below.at.x === 1200 && !below.falls.length && !below.at.falling && below.view === s.upper, "to another level: on its floor, no fall, the GM's view stays");
     ctx.expect(seen.level === s.lower && seen.visible && show(seen.drawn) === show([1200, 1200]), `the player's view follows their hero (${show(seen)})`);
