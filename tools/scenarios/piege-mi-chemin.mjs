@@ -14,7 +14,10 @@
  *  4. the other carriers: a trap token on its squares, a hazard (which strikes on entry but does not stop the creature);
  *     a trap token striking with its attack's own area, a mechanism's plate that opens a door;
  *  5. a zone whose trap asks for a saving throw: the card is judged; when the save is asked or rolled is only measured (`others`).
- * Held: on both screens, no card and no damage while the creature is drawn more than a quarter of a square before the edge.
+ * Held: on both screens, no card and no damage while the creature is drawn more than a quarter of a square before the edge. One thing is
+ * excused: the GM's screen decides when the trap strikes, and the player's draws the same walk on its own; when the creature WAS there on the
+ * GM's screen, the player's may show it there up to `LATE` ms after (seen: 10 and 13 ms). That margin alone would not do: before the fix, some
+ * strikes were only 14 to 27 ms early on the player's screen, but then early on the GM's too (207 walks of 208).
  * Restored: the viewed scene, the pause; the test documents are deleted.
  *
  * On the bench: `npm run banc:passe -- --banc auto --module darsh-loot "<worktree>" "<this file's full path>"`.
@@ -24,6 +27,8 @@ import { pageScript } from "../lib/page-script.mjs";
 const SIZE = 100, EDGE = 1200, FAR = 200;
 /** How far before the edge the creature may still be drawn when it is struck, in squares. */
 const TOLERANCE = 0.25;
+/** How long after a strike that is right on the GM's screen the player's may take to draw the creature there, in milliseconds. */
+const LATE = 30;
 
 const TOOLS = `
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -51,7 +56,7 @@ const TOOLS = `
     requestAnimationFrame(tick);
     const start = Date.now();
     globalThis.dasTrace = { path, seen, stop: () => { live = false; for ( const [n, id] of hooks ) Hooks.off(n, id); delete globalThis.dasTrace;
-      return { seen, frames, seconds: (Date.now() - start) / 1000, background: document.hidden, from: path[0], last: path.at(-1), hp: hp() }; } };
+      return { seen, frames, seconds: (Date.now() - start) / 1000, background: document.hidden, from: path[0], last: path.at(-1), reached: path.find(s => s.drawn <= ${TOLERANCE})?.t ?? null, hp: hp() }; } };
     return true;
   };
   /** Walk, then wait for the creature to be drawn still and for the trap to have struck. */
@@ -187,7 +192,7 @@ export default {
       for ( const [screen, r] of Object.entries(screens) ) {
         const at = test => { const e = r.seen.find(test); return e && { ms: e.t - mine.start, drawn: e.drawn, written: e.written }; };
         row[screen] = { fired: at(e => e.k === "fired"), card: at(e => e.k.startsWith("card:")), damage: at(e => e.k === (c.door ? "door" : "damage")),
-          still: { ms: r.last.t - mine.start, drawn: r.last.drawn }, fps: Math.round(r.frames / r.seconds), background: r.background,
+          still: { ms: r.last.t - mine.start, drawn: r.last.drawn }, reached: r.reached && (r.reached - mine.start), fps: Math.round(r.frames / r.seconds), background: r.background,
           ...(c.card ? { others: r.seen.filter(e => /^(card|window):/.test(e.k)).map(e => `${e.k}@${e.t - mine.start}(${e.drawn})`).join(" ") } : {}),
           moves: r.seen.filter(e => ["move", "stop"].includes(e.k)).map(e => `${e.k}@${e.t - mine.start}→${e.written}`).join(" ") };
       }
@@ -197,9 +202,11 @@ export default {
       if ( !ctx.expect(c.card ? (row.GM.card && row.player.card) : (row.GM.damage && row.player.damage), `${what}: the trap struck`) ) continue;
       ctx.expect([row.GM.fps, row.player.fps].every(f => f >= 10), `${what}: both screens really draw (${row.GM.fps} and ${row.player.fps} frames a second)`);
       for ( const screen of ["GM", "player"] ) {
-        const early = ["card", "damage"].filter(k => row[screen][k]?.drawn > TOLERANCE);
+        const before = (name, k) => row[name][k]?.drawn > TOLERANCE;
+        const lateImage = k => (screen === "player") && row.GM[k] && !before("GM", k) && row.player.reached && (row.player.reached - row.player[k].ms <= LATE);
+        const early = ["card", "damage"].filter(k => before(screen, k) && !lateImage(k));
         ctx.expect(!early.length, `${what}: on the ${screen}'s screen the creature is on the trigger when it is struck`
-          + ` (card ${row[screen].card?.drawn} and damage ${row[screen].damage?.drawn} squares before the edge, drawn still at ${row[screen].still.ms} ms)`);
+          + ` (card ${row[screen].card?.drawn} and damage ${row[screen].damage?.drawn} squares before the edge, drawn there at ${row[screen].reached} ms, still at ${row[screen].still.ms} ms)`);
       }
     }
   }
