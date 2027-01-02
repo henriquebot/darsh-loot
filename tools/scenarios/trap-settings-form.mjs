@@ -33,6 +33,8 @@ const TOOLS = `
 
 export default {
   name: "loot — lot 4a: the trap window opens from the door, token, container and behavior windows and the menu; edit on the scene",
+  levels: ["full"],
+  kind: "regression",
 
   async run(ctx) {
     const gm = async (code, args) => (await ctx.call("run-script", { code: TOOLS + code, ...(args ? { args } : {}), waitMs: 30000 }))?.result;
@@ -159,7 +161,7 @@ export default {
       const out = { fromSheet: !!fromSheet, sheetDrawn: !!b.sheet.rendered };
       await fromSheet?.close();
       const { gmTrapEntries } = await import("/modules/darsh-loot/scripts/runtime/traps.mjs");
-      const entry = gmTrapEntries(b).find(e => e.icon === "fa-solid fa-gear");
+      const entry = gmTrapEntries(b).find(e => /\\bfa-gear\\b/.test(e.icon));
       entry?.run();
       const fromMenu = await editorOf(args.zone);
       out.fromMenu = !!fromMenu;
