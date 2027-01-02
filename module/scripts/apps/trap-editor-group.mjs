@@ -4,6 +4,7 @@
  * at once by `actions` (runtime/trap-editor-group.mjs), like « Rearm the trap »: they are not in the draft, « Cancel » does not undo them.
  * Kept apart so that apps/trap-editor.mjs stays small: its actions here are called with the window as `this`.
  */
+import { movesVictims } from "../core/trap-moves.mjs";
 import { loc } from "../shared.mjs";
 import { trapLinked, carrierGroups } from "../core/traps.mjs";
 import { trapHandle, trapMasked } from "../adapter/trapped.mjs";
@@ -73,8 +74,8 @@ export function groupContext(app) {
   };
 }
 
-/** TRP-111: a trap with nothing to play, its actor not chosen yet (a token or a prototype is its own actor) nor being made (TRP-117). */
-export const noTrapChosen = app => !app.carrier.actor && !app.draft.actor && !makingSimple(app) && (app.draft.enabled !== false);
+/** TRP-111: a trap with nothing to play nor anybody to move (TRP-239), its actor not chosen yet (a token or a prototype is its own actor) nor being made (TRP-117). */
+export const noTrapChosen = app => !app.carrier.actor && !app.draft.actor && !makingSimple(app) && !movesVictims(app.draft) && (app.draft.enabled !== false);
 
 /** A trap this window makes: just created, or « Trapped » just ticked. */
 export const newTrap = app => !!app.created || (app.initial.enabled === false);

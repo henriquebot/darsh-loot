@@ -13,6 +13,8 @@ import { biographyText, textContext, textSaid } from "./trap-creator-text.mjs";
 import { SPOT_PROBLEMS, spotContext, spotRecap, spotSaid } from "./trap-creator-spot.mjs";
 import { imagesOf, imagesSaid, picturesContext, videoOnGrid } from "./trap-creator-images.mjs";
 import { effectsContext, effectsOnGrid, effectsSaid } from "./trap-creator-effects.mjs";
+import { moveProblemText, moveSaid, movesForm, worldUnits } from "./trap-moves-form.mjs";
+import { movesVictims } from "../core/trap-moves.mjs";
 import { CONDITION_HINT, KIND, simpleProblemText } from "./trap-editor-simple.mjs";
 
 const STEP = { start: "TrapCreator.Step.start", look: "TrapCreator.Step.look", strike: "TrapCreator.Step.strike", trigger: "TrapCreator.Step.trigger", hits: "TrapCreator.Step.hits", spot: "TrapCreator.Step.spot", images: "TrapCreator.Step.images", effects: "TrapCreator.Step.effects", text: "TrapCreator.Step.text", check: "TrapCreator.Step.check" };
@@ -20,15 +22,16 @@ const ASK = { start: "TrapCreator.Start.Ask", look: "TrapCreator.Look.Ask", stri
 const LEAD = { start: "TrapCreator.Start.Lead", look: "TrapCreator.Look.Lead", strike: "TrapCreator.Strike.Lead", trigger: "TrapCreator.Trigger.Lead", hits: "TrapCreator.Hits.Lead", spot: "TrapCreator.Spot.Lead", images: "TrapCreator.Images.Lead", effects: "TrapCreator.Effects.Lead", text: "TrapCreator.Text.Lead", check: "TrapCreator.Check.Lead" };
 /** Its words when a trap is being changed. */
 const EDIT = { step: "TrapCreator.Edit.Step", ask: "TrapCreator.Edit.Ask", lead: "TrapCreator.Edit.Lead" };
-const ICON = { attack: "fa-solid fa-crosshairs", save: "fa-solid fa-shield-halved", damage: "fa-solid fa-burst" };
-const KIND_HINT = { attack: "TrapCreator.Strike.attack", save: "TrapCreator.Strike.save", damage: "TrapCreator.Strike.damage" };
+const ICON = { attack: "fa-solid fa-crosshairs", save: "fa-solid fa-shield-halved", damage: "fa-solid fa-burst", none: "fa-solid fa-hand" };
+const KIND_HINT = { attack: "TrapCreator.Strike.attack", save: "TrapCreator.Strike.save", damage: "TrapCreator.Strike.damage", none: "TrapCreator.Strike.none" };
 /** The sentence's parts (core/trap-creator.mjs `sayTrap`). */
 const SAY = { "Say.trigger": "TrapCreator.Say.trigger", "Say.triggerTile": "TrapCreator.Say.triggerTile", "Say.triggerZone": "TrapCreator.Say.triggerZone",
   "Say.triggerKept": "TrapCreator.Say.triggerKept", "Say.hitsKept": "TrapCreator.Say.hitsKept", "Say.hitsAttack": "TrapCreator.Say.hitsAttack",
   "Say.sheet": "TrapCreator.Say.sheet", "Say.sheetMore": "TrapCreator.Say.sheetMore", "Say.sheetEmpty": "TrapCreator.Say.sheetEmpty", "Say.disarmArcana": "TrapCreator.Say.disarmArcana",
   "Say.opener": "TrapCreator.Say.opener", "Say.hitsCells": "TrapCreator.Say.hitsCells", "Say.hitsZone": "TrapCreator.Say.hitsZone",
   "Say.missing": "TrapCreator.Say.missing", "Say.attack": "TrapCreator.Say.attack",
-  "Say.save": "TrapCreator.Say.save", "Say.saveHalf": "TrapCreator.Say.saveHalf", "Say.damage": "TrapCreator.Say.damage", "Say.hidden": "TrapCreator.Say.hidden",
+  "Say.save": "TrapCreator.Say.save", "Say.saveHalf": "TrapCreator.Say.saveHalf", "Say.damage": "TrapCreator.Say.damage", "Say.none": "TrapCreator.Say.none", "Say.saveOnly": "TrapCreator.Say.saveOnly",
+  "Say.moves": "TrapCreator.Say.moves", "Say.movesFailed": "TrapCreator.Say.movesFailed", "Say.movesHit": "TrapCreator.Say.movesHit", "Say.hidden": "TrapCreator.Say.hidden",
   "Say.seen": "TrapCreator.Say.seen", "Say.disarm": "TrapCreator.Say.disarm", "Say.disarmSure": "TrapCreator.Say.disarmSure",
   "Gives.damage": "TrapCreator.Gives.damage", "Gives.condition": "TrapCreator.Gives.condition", "Gives.both": "TrapCreator.Gives.both" };
 
@@ -39,11 +42,14 @@ function named({ ability, type, condition, skill, ...data }, lists) {
 }
 
 /** The sentence, part by part. */
-const aloud = (state, now, lists) => sayTrap(state, now).map(({ key, data, gives, sure }) => ({ sure,
-  text: loc(SAY[(data.more > 0) ? `${key}More` : key], { ...named(data, lists), ...(gives ? { gives: loc(SAY[gives.key], named(gives.data, lists)) } : {}) }) }));
+const aloud = (state, now, lists) => sayTrap(state, now).map(({ key, data, gives, move, sure }) => ({ sure,
+  text: loc(SAY[(data.more > 0) ? `${key}More` : key], { ...named(data, lists), ...(gives ? { gives: loc(SAY[gives.key], named(gives.data, lists)) } : {}), ...(move ? { move: moveSaid(move) } : {}) }) }));
 
 /** What is missing on this screen, said. */
-const problemText = why => ((why === "name") ? loc("TrapCreator.NeedName") : (why === "source") ? loc("TrapCreator.Start.Need") : SPOT_PROBLEMS[why] ? loc(SPOT_PROBLEMS[why]) : simpleProblemText(why));
+const problemText = why => ((why === "name") ? loc("TrapCreator.NeedName") : (why === "source") ? loc("TrapCreator.Start.Need") : why.startsWith("move.") ? sentence(moveProblemText(why.slice(5))) : SPOT_PROBLEMS[why] ? loc(SPOT_PROBLEMS[why]) : simpleProblemText(why));
+
+/** The distance is still to be typed. */
+const stepMove = ({ move }) => (move.to === "feet") && !move.feet;
 
 /** A line of the last screen. */
 const line = (label, value, step) => ({ label, value, step, change: loc("TrapCreator.Check.ChangeWhat", { what: label }) });
@@ -51,12 +57,17 @@ const line = (label, value, step) => ({ label, value, step, change: loc("TrapCre
 /** What the trap is and does, in lines: what was chosen, with its screen. */
 function recapOf(state, strike) {
   return [line(loc("TrapCreator.Look.Name"), state.name, "look"), line(loc(STEP.strike), strike, "strike"),
+    ...((movesVictims(state) && !stepMove(state)) ? [line(loc("TrapMoves.Move"), sentence(moveSaid(state.move)), "strike")] : []),
     line(loc("TrapCreator.Check.Trigger"), partName(state.zones, "trigger"), "trigger"), line(loc("TrapCreator.Check.Hits"), partName(state.zones, "hits"), "hits"),
     ...spotRecap(state.spot).map(([label, value]) => line(label, value, "spot"))];
 }
 
 /** What it does, in one sentence. */
 const strikeSaid = said => sentence(said[2].text);
+
+/** « And also » (TRP-239): its level is chosen on the scene, later. A sheet richer than the form: what it rolls is not read, every box is shown. */
+const movesContext = (id, { move, values, sheet }) => movesForm(move, { id, units: worldUnits(), damage: !!sheet || (simpleFields(values.kind).damage && !!values.formula),
+  saves: !!sheet || (values.kind === "save"), counted: move.counted === true });
 
 /** The biography of the trap chosen (TRP-209), or null: its text stays as it is. */
 export function biographyOf(state) {
@@ -76,7 +87,7 @@ export function creatorContext({ id, draft: state, at, seen, ids, busy, noScene,
   const grid = gridContext(state, seen);
   const edit = state.edit && (at === "check");
   return { id, state, edit: state.edit, start: (at === "start") ? startContext(state, sources) : null, sheet: sheetContext(state, editing), values, lists, busy, said, unsure: said.some(p => !p.sure), at: { [at]: true }, shapes: shapesContext(state.zones, at), grid, gridVideo: videoOnGrid(state.img, grid), pictures: (at === "images") ? picturesContext(state) : null, fx: (at === "effects") ? effectsContext(state, listening.field) : null, gridFx: (at === "effects") ? effectsOnGrid(state, grid) : [],
-    spot: (at === "spot") ? spotContext(state.spot) : null, words: (at === "text") ? textContext(state, recap, !!editing && seenByPlayers(editing)) : null, ask: loc(edit ? EDIT.ask : ASK[at]), lead: loc(edit ? EDIT.lead : (state.sheet && (at === "strike")) ? "TrapCreator.Sheet.Lead" : LEAD[at]),
+    moves: (at === "strike") ? movesContext(id, state) : null, spot: (at === "spot") ? spotContext(state.spot) : null, words: (at === "text") ? textContext(state, recap, !!editing && seenByPlayers(editing)) : null, ask: loc(edit ? EDIT.ask : ASK[at]), lead: loc(edit ? EDIT.lead : (state.sheet && (at === "strike")) ? "TrapCreator.Sheet.Lead" : LEAD[at]),
     steps: creatorSteps(state, now).map(s => ({ ...s, label: loc((state.edit && (s.id === "check")) ? EDIT.step : STEP[s.id]), said: s.done ? short[s.id] : "" })),
     images: imagesOf(state.img), has: simpleFields(values.kind),
     kinds: SIMPLE_KINDS.map(kind => ({ kind, icon: ICON[kind], label: loc(KIND[kind]), hint: loc(KIND_HINT[kind]), on: kind === values.kind })),

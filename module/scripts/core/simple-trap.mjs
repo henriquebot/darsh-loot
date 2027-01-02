@@ -1,12 +1,14 @@
 /**
- * TRP-117: a simple trap made by the GM from the trap window — one of three kinds (an attack, a saving throw, damage only),
- * a damage formula and its type, one optional condition. Pure: the form's values, what is wrong with them, the dnd5e item they make
+ * TRP-117: a simple trap made by the GM from the trap window — one of four kinds (an attack, a saving throw, damage only, no roll and
+ * no damage — TRP-239, for a trap that only moves its victims), a damage formula and its type, one optional condition. Pure: the form's values, what is wrong with them, the dnd5e item they make
  * (one activity), and the way back from that item to the values. No Foundry global: the lists of dnd5e are given.
  * TRP-153: the form also holds the trap's body (core/trap-body.mjs), shown on a trap token only.
  */
 import { BODY_FIELDS, BODY_LISTS, BODY_START, bodyProblems, readBody } from "./trap-body.mjs";
 
-export const SIMPLE_KINDS = Object.freeze(["attack", "save", "damage"]);
+export const SIMPLE_KINDS = Object.freeze(["attack", "save", "damage", "none"]);
+/** The dnd5e activity of each kind. */
+const ACTIVITY = Object.freeze({ attack: "attack", save: "save", damage: "damage", none: "utility" });
 
 /**
  * The item's own identifier: without it dnd5e derives one from the name, and the engine would give a trap named like a spell that
@@ -29,7 +31,11 @@ export function setSimpleValue(values, field, value) {
 }
 
 /** The fields each kind shows. */
-export const simpleFields = kind => ({ bonus: kind === "attack", ability: kind === "save", dc: kind === "save", half: kind === "save" });
+export const simpleFields = kind => ({ bonus: kind === "attack", ability: kind === "save", dc: kind === "save", half: kind === "save",
+  damage: kind !== "none" });
+
+/** « No damage »: what was typed for another kind stays in the form, and is not the trap's. */
+const played = values => ((values.kind === "none") ? { ...values, formula: "", type: "", condition: "" } : values);
 
 const TERM = /^(?:(\d{1,3})?d(\d{1,4})|\d{1,4})$/;
 
@@ -58,9 +64,11 @@ const integerIn = (value, { min, max }) => /^[+-]?\d+$/.test(value) && (Number(v
  * What is wrong with the values, by field: `{ field: reason }`, empty when they make a trap.
  * @param {object} values
  * @param {{ abilities: string[], types: string[], conditions: string[] }} lists  dnd5e's ids
+ * @param {{ moves?: boolean }} [also]  TRP-239: it does something else, so it may do nothing of this
  */
-export function simpleProblems(values, { abilities, types, conditions }) {
+export function simpleProblems(values, { abilities, types, conditions }, { moves=false }={}) {
   const out = bodyProblems(values);
+  if ( values.kind === "none" ) return moves ? out : { ...out, kind: "useless" };
   if ( values.kind === "attack" && !integerIn(values.bonus, SIMPLE_BOUNDS.bonus) ) out.bonus = "bonus";
   if ( values.kind === "save" ) {
     if ( !abilities.includes(values.ability) ) out.ability = "ability";
@@ -72,14 +80,15 @@ export function simpleProblems(values, { abilities, types, conditions }) {
     if ( !types.includes(values.type) ) out.type = "type";
   }
   else if ( values.kind !== "save" ) out.formula = "noDamage";
-  else if ( !values.condition ) out.formula = "nothing";   // a saving throw against nothing
+  else if ( !values.condition && !moves ) out.formula = "nothing";   // a saving throw against nothing
   return out;
 }
 
 const damagePart = values => ({ custom: { enabled: true, formula: plainFormula(values.formula) ?? "" }, types: values.type ? [values.type] : [] });
 
 /** The activity's fields the form holds, by path: what a saved form writes, and nothing else of the activity. */
-function activityFields(values, effect) {
+function activityFields(given, effect) {
+  const values = played(given);
   const out = { "damage.parts": values.formula ? [damagePart(values)] : [], effects: (values.condition && effect) ? [{ _id: effect }] : [] };
   // `flat`: the bonus is the whole attack roll, no ability nor proficiency of the trap's sheet is added.
   if ( values.kind === "attack" ) out["attack.bonus"] = String(Number(values.bonus));
@@ -104,7 +113,7 @@ const nested = fields => {
 /** The whole activity of these values. */
 export function simpleActivity(values, { activity, effect }) {
   const out = nested(activityFields(values, effect));
-  Object.assign(out, { _id: activity, type: values.kind });
+  Object.assign(out, { _id: activity, type: ACTIVITY[values.kind] });
   // One creature or many: the trap's own area names its targets, dnd5e asks for no template.
   if ( values.kind === "attack" ) {
     Object.assign(out.attack, { flat: true, ability: "none", type: { value: "ranged", classification: "weapon" } });
@@ -127,7 +136,7 @@ export const simpleEffect = (condition, { effect, label, img }) => ({ _id: effec
 export function simpleItem(values, { name, img, activity, effect, condition }) {
   return { name, img, type: "feat",
     system: { identifier: SIMPLE_IDENTIFIER, activities: { [activity]: simpleActivity(values, { activity, effect }) } },
-    effects: values.condition ? [simpleEffect(values.condition, { effect, ...condition })] : [] };
+    effects: played(values).condition ? [simpleEffect(values.condition, { effect, ...condition })] : [] };
 }
 
 /* -------------------------------------------- */
@@ -165,7 +174,8 @@ const READ_KIND = {
     if ( (ability.length !== 1) || dc.calculation || !["half", "none"].includes(a.damage?.onSave) ) return null;
     return { ability: ability[0], dc: String(dc.formula ?? ""), half: a.damage.onSave === "half" };
   },
-  damage: () => ({})
+  damage: () => ({}),
+  utility: a => ((a.roll?.formula || a.damage?.parts?.length || a.effects?.length) ? null : {})
 };
 
 /**
@@ -180,7 +190,8 @@ export function readSimple(name, items, system) {
   const activities = Object.entries(item?.system?.activities ?? {});
   if ( (items.length !== 1) || (item.type !== "feat") || (activities.length !== 1) ) return null;
   const [id, activity] = activities[0];
-  if ( !SIMPLE_KINDS.includes(activity.type) || enriched(activity) ) return null;
+  const kind = SIMPLE_KINDS.find(k => ACTIVITY[k] === activity.type);
+  if ( !kind || enriched(activity) ) return null;
   const own = READ_KIND[activity.type](activity);
   const parts = activity.damage?.parts ?? [], effects = item.effects ?? [], applied = activity.effects ?? [];
   if ( !own || (parts.length > 1) || (effects.length > 1) || (applied.length !== effects.length) ) return null;
@@ -188,7 +199,7 @@ export function readSimple(name, items, system) {
   if ( !damage ) return null;
   const [effect] = effects;
   if ( effect && (!plainEffect(effect) || (applied[0]._id !== effect._id)) ) return null;
-  return { values: { ...emptySimple(), name, kind: activity.type, ...own, ...damage, condition: effect?.statuses[0] ?? "", ...readBody(system) },
+  return { values: { ...emptySimple(), name, kind, ...own, ...damage, condition: effect?.statuses[0] ?? "", ...readBody(system) },
     ids: { item: item._id, activity: id, effect: effect?._id ?? null } };
 }
 
@@ -206,6 +217,8 @@ export function mergeSimple(target, was, now) {
   const out = { ...target, ...body };
   for ( const field of ["bonus", "ability", "dc", "half", "condition"] ) if ( was[field] !== now[field] ) out[field] = now[field];
   if ( (was.formula !== now.formula) || (was.type !== now.type) ) Object.assign(out, { formula: now.formula, type: now.type });
+  // Nothing typed at all: it only moves its victims (TRP-239), and so does this one now.
+  if ( (now.kind === "none") || ((now.kind === "save") && !now.formula && !now.condition) ) return out;
   if ( !out.formula && ((out.kind !== "save") || !out.condition) ) Object.assign(out, { formula: target.formula, type: target.type });
   if ( !out.formula && !out.condition ) out.condition = target.condition;
   return out;
@@ -220,12 +233,13 @@ export function mergeSimple(target, was, now) {
  * @param {string} effect     an id for a new effect
  * @returns {{ fields: object, replace: object|null, effect: "keep"|"new"|"drop" }}  `fields`: activity paths
  */
-export function simpleChanges(read, values, activity, effect) {
+export function simpleChanges(read, given, activity, effect) {
+  const values = played(given);
   // Another condition is another effect: under the same id, dnd5e would take it for the one a creature already has.
   const change = (values.condition === read.values.condition) ? "keep" : values.condition ? "new" : "drop";
   const id = (change === "keep") ? read.ids.effect : (change === "new") ? effect : null;
   if ( values.kind !== read.values.kind ) {
-    const { attack, save, damage, effects, ...rest } = activity;
+    const { attack, save, damage, effects, roll, ...rest } = activity;
     return { fields: {}, replace: { ...rest, ...simpleActivity(values, { activity: read.ids.activity, effect: id }) }, effect: change };
   }
   const was = activityFields(read.values, read.ids.effect);

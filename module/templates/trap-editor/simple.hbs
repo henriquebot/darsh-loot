@@ -97,6 +97,8 @@
     {{/if}}
   </fieldset>
 
+  {{#if moves}}{{> "modules/darsh-loot/templates/trap-editor/moves.hbs"}}{{/if}}
+
   <fieldset>
     <legend>{{localize "DLO.TrapEditor.Difficulty.Legend"}}</legend>
     {{#if has.hidden}}

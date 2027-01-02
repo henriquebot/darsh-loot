@@ -28,6 +28,7 @@ import { fieldsFor, fromDraft, setDraftValue, numberProblem, PREFIX } from "./tr
 import { normalizeTrap, SIZES } from "./traps.mjs";
 import { HIDDEN_SKILLS } from "./hidden.mjs";
 import { FX_MODES } from "./trap-fx.mjs";
+import { MOVE_DIRS } from "./trap-moves.mjs";
 import { packageOf, compendiumLink, actorName, localPath, stripPremiumText, inertText, MAX_FILE } from "./trap-export-link.mjs";
 import { areaEntry, importArea } from "./trap-export-area.mjs";
 
@@ -75,7 +76,8 @@ export function exportedSettings(draft) {
     if ( (key === "hidden") || (key === "source.hidden") ) {
       const hidden = getPath(draft, key) ?? {};
       setPath(out, key, Object.fromEntries(HIDDEN_KEYS.map(k => [k, hidden[k]])));
-    } else setPath(out, key, getPath(draft, key));
+    } else if ( key === "move" ) { const { level, ...move } = draft.move; out.move = move; }   // TRP-246: a level is its scene's
+    else setPath(out, key, getPath(draft, key));
   }
   return out;
 }
@@ -168,7 +170,7 @@ export function parseTrapFile(text) {
 
 const ACTIVATIONS = ["enter", "click", "both"];
 const STRINGS = { label: 120, activity: 64, "hidden.text": 2000, "source.hidden.text": 2000 };
-const BOOLEANS = new Set(["hidden.enabled", "source.likeTrigger", "source.hidden.enabled", "noImage", "eachRound", "destructible"]);
+const BOOLEANS = new Set(["hidden.enabled", "source.likeTrigger", "source.hidden.enabled", "noImage", "eachRound", "destructible", "move.always"]);
 const ENUMS = {
   activation: v => ACTIVATIONS.includes(v),
   trigger: v => normalizeTrap({ trigger: v }).trigger === v,
@@ -177,6 +179,8 @@ const ENUMS = {
   minSize: v => SIZES.includes(v),
   disarmCheck: v => ["thief", "arc"].includes(v),
   effectMode: v => ["opener", "openerAround"].includes(v),   // lot 4b (TRP-82)
+  "move.dir": v => MOVE_DIRS.includes(v),   // TRP-239
+  "move.to": v => ["feet", "below", "above", "level"].includes(v),
   "animation.mode": v => FX_MODES.includes(v),   // lot 4c (TRP-70)
   "sound.mode": v => FX_MODES.includes(v),
   "hidden.skill": v => Object.hasOwn(HIDDEN_SKILLS, v),
@@ -193,6 +197,8 @@ export function valueFits(path, value) {
   if ( (path === "disarmDc") && (value === null) ) return true;   // TRP-176: no DC
   if ( NUMBERS.has(path) ) return (typeof value === "number") && Number.isFinite(value) && !numberProblem(path, value)
     && !(value > (IMPORT_MAX[path] ?? Infinity));
+  if ( path === "move.feet" ) return (value === null) || ((typeof value === "number") && !numberProblem(path, value));
+  if ( path === "move.counted" ) return (value === null) || (typeof value === "boolean");
   if ( BOOLEANS.has(path) ) return typeof value === "boolean";
   if ( path in ENUMS ) return (typeof value === "string") && ENUMS[path](value);
   if ( path in STRINGS ) return (typeof value === "string") && (value.length <= STRINGS[path]);
@@ -219,7 +225,7 @@ function flatSettings(settings) {
       if ( hidden && (typeof hidden === "object") ) for ( const [k, v] of Object.entries(hidden) ) out.push([`source.hidden.${k}`, v, "source.hidden"]);
     } else if ( key === "hidden" ) {
       if ( value && (typeof value === "object") ) for ( const [k, v] of Object.entries(value) ) out.push([`hidden.${k}`, v, "hidden"]);
-    } else if ( FX_KEYS.includes(key) ) {
+    } else if ( FX_KEYS.includes(key) || (key === "move") ) {
       if ( value && (typeof value === "object") ) for ( const [k, v] of Object.entries(value) ) out.push([`${key}.${k}`, v, key]);
       else out.push([key, value, key]);
     } else out.push([key, value, key]);
@@ -289,6 +295,7 @@ export function importPlan(file, draft, { actor=null, activities=null, area: inf
     if ( !valueFits(path, value) ) { push(out.refused, top); continue; }
     const text = TEXTS.has(path) ? inertText(value) : value;
     if ( TEXTS.has(path) && text ) out.texts.push({ field: top, text });
+    if ( (path === "move.counted") && (value === null) ) continue;   // not said
     next = setDraftValue(next, path, (path === "sound.volume") ? value * 100 : text);   // typed in percents
     push(out.set, top);
   }

@@ -9,6 +9,8 @@ import { changesOf, editedSettings, rebase } from "../core/trap-creator-source.m
 import { readText, sameText, summaryLines } from "../core/trap-creator-text.mjs";
 import { isVideo } from "../core/trap-images.mjs";
 import { trapChecks } from "../core/traps.mjs";
+import { isDmgPit } from "../core/dmg-traps.mjs";
+import { sourcesOf } from "../core/trap-export-link.mjs";
 import { operation, updateWithin } from "./ledger.mjs";
 import { siblingTraps, simpleTrapOf, strikeSummary, updateSimpleTrap } from "./simple-trap-edit.mjs";
 import { isSimpleModel } from "./simple-trap-model.mjs";
@@ -58,7 +60,8 @@ export function readTrap(actor) {
   const values = simpleTrapOf(actor)?.values ?? null;
   // A token may draw one image among several (`*`): the sheet's is shown then.
   const src = actor.prototypeToken.texture.src, img = (!src || actor.prototypeToken.randomImg) ? actor.img : src;
-  return { uuid: actor.uuid, name: actor.name, img, values, sheet: values ? [] : strikeSummary(actor), trap, hasArea: definesArea(activityNow(actor, raw.activity)), text: wordsOf(actor) };
+  const pit = [actor.uuid, ...sourcesOf(actor)].some(isDmgPit);   // TRP-249
+  return { uuid: actor.uuid, name: actor.name, img, pit, values, sheet: values ? [] : strikeSummary(actor), trap, hasArea: definesArea(activityNow(actor, raw.activity)), text: wordsOf(actor) };
 }
 
 /** How many traps of this kind are placed, on every scene. */

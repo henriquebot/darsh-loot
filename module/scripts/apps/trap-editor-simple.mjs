@@ -6,16 +6,18 @@
  */
 import { loc } from "../shared.mjs";
 import { SIMPLE_BOUNDS, SIMPLE_KINDS, emptySimple, setSimpleValue, simpleFields, simpleProblems } from "../core/simple-trap.mjs";
+import { followDamage } from "./trap-moves-form.mjs";
 import { BODY_BOUNDS, BODY_FIELDS } from "../core/trap-body.mjs";
+import { movesVictims } from "../core/trap-moves.mjs";
 import { byLevels, simpleIds, simpleLists } from "../adapter/simple-trap.mjs";
 import { otherTrapsOf, simpleTrapOf } from "../adapter/simple-trap-edit.mjs";
 
-export const KIND = { attack: "SimpleTrap.Kind.attack", save: "SimpleTrap.Kind.save", damage: "SimpleTrap.Kind.damage" };
+export const KIND = { attack: "SimpleTrap.Kind.attack", save: "SimpleTrap.Kind.save", damage: "SimpleTrap.Kind.damage", none: "SimpleTrap.Kind.none" };
 /** When the condition is applied, for each kind. */
-export const CONDITION_HINT = { attack: "SimpleTrap.ConditionHint.attack", save: "SimpleTrap.ConditionHint.save", damage: "SimpleTrap.ConditionHint.damage" };
+export const CONDITION_HINT = { attack: "SimpleTrap.ConditionHint.attack", save: "SimpleTrap.ConditionHint.save", damage: "SimpleTrap.ConditionHint.damage", none: "SimpleTrap.ConditionHint.damage" };
 const PROBLEM = { bonus: "SimpleTrap.Problem.bonus", ability: "SimpleTrap.Problem.ability", dc: "SimpleTrap.Problem.dc",
   formula: "SimpleTrap.Problem.formula", type: "SimpleTrap.Problem.type", condition: "SimpleTrap.Problem.condition",
-  ac: "SimpleTrap.Problem.ac", hp: "SimpleTrap.Problem.hp", noDamage: "SimpleTrap.Problem.noDamage", nothing: "SimpleTrap.Problem.nothing" };
+  ac: "SimpleTrap.Problem.ac", hp: "SimpleTrap.Problem.hp", noDamage: "SimpleTrap.Problem.noDamage", nothing: "SimpleTrap.Problem.nothing", useless: "SimpleTrap.Problem.useless" };
 
 /** Why a field is wrong, with its bounds. */
 export const simpleProblemText = why => loc(PROBLEM[why], SIMPLE_BOUNDS[why] ?? BODY_BOUNDS[why]);
@@ -50,7 +52,7 @@ export const makingSimple = app => { const form = formOf(app); return !!form && 
 /** Has the form been typed in, and not saved? */
 export const simpleUnsaved = app => { const form = formOf(app); return !!form && changed(form); };
 
-const problemsOf = values => simpleProblems(values, simpleIds(simpleLists()));
+const problemsOf = (values, app) => simpleProblems(values, simpleIds(simpleLists()), { moves: movesVictims(app.draft) });
 
 const sharedText = n => !n ? "" : (n === 1) ? loc("SimpleTrap.SharedOne") : loc("SimpleTrap.SharedMany", { n });
 
@@ -63,7 +65,7 @@ export function simpleContext(app, trapName) {
   const form = formOf(app);
   if ( !form ) return null;
   const { values, actor } = form;
-  const problems = form.checked ? problemsOf(values) : {};
+  const problems = form.checked ? problemsOf(values, app) : {};
   return { creating: !actor, values, trapName, lists: simpleLists(), has: simpleFields(values.kind),
     kinds: Object.fromEntries(SIMPLE_KINDS.map(k => [k, loc(KIND[k])])),
     conditionHint: loc(CONDITION_HINT[values.kind]),
@@ -81,6 +83,7 @@ export function onSimpleChange(app, el) {
   const next = setSimpleValue(form.values, field, (el.type === "checkbox") ? el.checked : el.value);
   keep(app, form, { edits: { ...form.edits, [field]: next[field] } });
   if ( ["kind", "condition"].includes(field) || form.checked ) app.render({ parts: ["simple"] });
+  else if ( field === "formula" ) followDamage(app.element, !!next.formula);
 }
 
 /**
@@ -89,9 +92,12 @@ export function onSimpleChange(app, el) {
  */
 export function checkSimple(app, trapName) {
   const form = formOf(app);
-  if ( !form || (form.actor && !changed(form)) ) return null;
+  if ( !form ) return null;
+  // TRP-239: a trap that only moved its victims, and no longer does, would do nothing at all: said, even with its form untouched.
+  const emptied = movesVictims(app.initial) && !movesVictims(app.draft) && Object.keys(problemsOf(form.values, app)).length;
+  if ( form.actor && !changed(form) && !emptied ) return null;
   const { values, base, actor } = form;
-  if ( Object.keys(problemsOf(values)).length ) {
+  if ( Object.keys(problemsOf(values, app)).length ) {
     keep(app, form, { checked: true });
     app.which = "own";
     ui.notifications.warn(loc("SimpleTrap.Fix"));

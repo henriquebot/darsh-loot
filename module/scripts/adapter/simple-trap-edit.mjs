@@ -21,7 +21,7 @@ export function simpleTrapOf(actor) {
   const base = actor?.isToken ? actor.token.baseActor : actor;
   if ( (base?.documentName !== "Actor") || (base.getFlag(MODULE_ID, "simpleTrap") !== true) || lockedTrapActor(base) ) return null;
   const read = stored(actor);
-  return (read && !Object.keys(simpleProblems(read.values, simpleIds(simpleLists()))).length) ? read : null;
+  return (read && !Object.keys(simpleProblems(read.values, simpleIds(simpleLists()), { moves: true })).length) ? read : null;
 }
 
 /** The other traps of this world this actor serves, on every scene, as handles (`own`: the uuid of the one being edited). */

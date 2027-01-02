@@ -42,3 +42,6 @@ export function isDmgTrapActor(uuid) {
   const match = /^Compendium\.dnd-dungeon-masters-guide\.actors\.Actor\.([A-Za-z0-9]{16})$/.exec(String(uuid ?? ""));
   return !!match && DMG_TRAP_ACTORS.has(match[1]);
 }
+
+/** TRP-249: the DMG's two pits, whose damage is the fall's: the compendium's own actor, by its uuid. */
+export const isDmgPit = uuid => isDmgTrapActor(uuid) && /\.(dmgHiddenPitTrap|dmgSpikedPitTrap)$/.test(uuid);

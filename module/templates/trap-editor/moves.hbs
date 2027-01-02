@@ -1,0 +1,37 @@
+{{!-- TRP-239: what the trap does to the place of its victims — `moves`: apps/trap-moves-form.mjs, in both trap windows --}}
+<fieldset class="dlo-trap-moves">
+  <legend><i class="fa-solid fa-arrows-up-down" inert></i> {{localize "DLO.TrapMoves.Legend"}}</legend>
+  <div class="form-group">
+    <label for="{{moves.id}}-move-dir">{{localize "DLO.TrapMoves.Move"}}</label>
+    <div class="form-fields"><select id="{{moves.id}}-move-dir" name="move.dir" data-draft="move.dir">{{selectOptions moves.dirs selected=moves.dir}}</select></div>
+  </div>
+  {{#if moves.moves}}
+  <div class="form-group">
+    <label for="{{moves.id}}-move-goal">{{localize "DLO.TrapMoves.HowFar"}}</label>
+    <div class="form-fields">
+      <select id="{{moves.id}}-move-goal" name="move.goal" data-draft="move.goal">{{selectOptions moves.goals selected=moves.goal}}</select>
+      {{#if moves.typed}}
+      <input type="number" min="0" step="any" class="dlo-trap-short" id="{{moves.id}}-move-feet" name="move.feet" data-draft="move.feet" value="{{moves.distance}}" aria-label="{{localize "DLO.TrapMoves.Distance"}}">
+      <span>{{moves.units}}</span>
+      {{/if}}
+    </div>
+    {{#if moves.thrown}}<p class="hint">{{localize "DLO.TrapMoves.ThrownHint"}}</p>{{/if}}
+    {{#if moves.lifted}}<p class="hint">{{localize "DLO.TrapMoves.LiftedHint"}}</p>{{/if}}
+    {{#if moves.falls}}<p class="hint{{#if moves.twice}} dlo-simple-problem{{/if}}" data-fall-hint="{{#if moves.once}}counted{{/if}}">{{localize "DLO.TrapMoves.FallHint"}}</p>{{/if}}
+    {{#if moves.problem}}<p class="hint dlo-simple-problem" role="alert"><i class="fa-solid fa-triangle-exclamation" inert></i> {{moves.problem}}</p>{{/if}}
+  </div>
+  {{#if moves.down}}
+  <div class="form-group" data-damage-only {{#unless moves.damage}}hidden{{/unless}}>
+    <label for="{{moves.id}}-move-counted">{{localize "DLO.TrapMoves.Counted"}}</label>
+    <div class="form-fields"><input type="checkbox" id="{{moves.id}}-move-counted" name="move.counted" data-draft="move.counted" {{checked moves.counted}}></div>
+    <p class="hint">{{localize "DLO.TrapMoves.CountedHint"}}</p>
+  </div>
+  {{/if}}
+  {{#if moves.saves}}
+  <div class="form-group">
+    <label for="{{moves.id}}-move-always">{{localize "DLO.TrapMoves.Always"}}</label>
+    <div class="form-fields"><input type="checkbox" id="{{moves.id}}-move-always" name="move.always" data-draft="move.always" {{checked moves.always}}></div>
+  </div>
+  {{/if}}
+  {{/if}}
+</fieldset>

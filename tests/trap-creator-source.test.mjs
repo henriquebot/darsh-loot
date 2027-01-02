@@ -100,6 +100,29 @@ describe("the copy's settings", () => {
   });
 });
 
+describe("its movement (TRP-239, TRP-249)", () => {
+  const LIFT = { dir: "up", to: "level", level: "hall", feet: null, always: true, counted: null };
+  it("read without the level of its scene; left alone, its settings are written as they were", () => {
+    const state = copy({ trap: settings({ move: LIFT }) });
+    expect(state.move).toEqual({ ...LIFT, level: "" });
+    expect(editedSettings(state)).not.toHaveProperty("move");
+    expect(editedSettings(set(state, { "move.goal": "above" })).move).toMatchObject({ dir: "up", to: "above", always: true });
+  });
+  it("a pit of the DMG says that its damage is the fall's", () => {
+    expect([copy({ pit: true }).move.counted, copy().move.counted]).toEqual([true, null]);
+    expect(chosenTrap(set(copy({ pit: true }), { "move.dir": "down", "move.feet": "20" })).move).toMatchObject({ dir: "down", feet: 20, counted: true });
+  });
+  it("changed elsewhere meanwhile: what the GM touched here, on what it is now", () => {
+    const state = set(copy({ trap: settings({ move: LIFT }) }, { edit: true }), { "move.always": false });
+    expect(rebase(state, source({ trap: settings({ move: { ...LIFT, to: "above" } }) })).state.move).toMatchObject({ to: "above", always: false });
+  });
+  it("a sheet the form does not hold keeps its blow, and may move its victims", () => {
+    const state = set(copy({ values: null, sheet: ["Bolt"] }), { "move.dir": "down" });
+    expect(stepProblem("strike", state, ids)).toEqual({ field: "move.feet", why: "move.feet" });
+    expect(stepProblem("strike", set(state, { "move.feet": "10" }), ids)).toBeNull();
+  });
+});
+
 describe("a trap changed", () => {
   const edit = over => copy(over, { edit: true });
   it("has no starting point, keeps its name, and writes nothing when nothing changed", () => {

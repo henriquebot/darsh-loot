@@ -17,6 +17,7 @@ import { groupContext } from "./trap-editor-group.mjs";
 import { fxContext } from "./trap-editor-fx.mjs";
 import { editStrikeContext, followActor } from "./trap-editor-strike.mjs";
 import { simpleContext } from "./trap-editor-simple.mjs";
+import { movesContext } from "./trap-editor-moves.mjs";
 import { readBody } from "../core/trap-body.mjs";
 import { firstStill } from "../core/trap-images.mjs";
 import { wordsContext, word } from "./trap-editor-words.mjs";
@@ -158,6 +159,7 @@ export async function editorContext(app) {
     body: (has.destructible && ownToken) ? sheetBody(actor, strike.simple) : null,
     header: headerContext(app, actor),
     strike,
+    moves: has.move ? movesContext(app, actor, strike.simple) : null,   // TRP-239
     lists: listsContext(app.draft),
     words: wordsContext(app.draft),   // TRP-138
     cards: cardsContext(app),
