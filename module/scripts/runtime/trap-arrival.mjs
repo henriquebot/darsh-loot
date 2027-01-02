@@ -5,7 +5,8 @@
 import { loc, log, sentence } from "../shared.mjs";
 import { arrivalOn, normalizeMove } from "../core/trap-moves.mjs";
 import { isHazard } from "../core/hazards.mjs";
-import { allTraps, ownTrapName, trapHandle } from "../adapter/trapped.mjs";
+import { ownTrapName, trapHandle } from "../adapter/trapped.mjs";
+import { writtenArrivals } from "../adapter/trap-arrival.mjs";
 import { route } from "./router.mjs";
 import { tellGMs } from "./feedback.mjs";
 import { openWindowOf } from "./trap-editor.mjs";
@@ -56,14 +57,17 @@ export async function showArrival(place) {
   await canvas.animatePan(at);
 }
 
+/** Writes an arrival read in the data of a document, its trap switched on or not. */
+async function rewrite({ doc, path }, value) {
+  try { await doc.update({ [path]: value }); }
+  catch(err) { log.warn(`${doc.uuid}: the arrival of its trap was not rewritten:`, err.message); }
+}
+
 /** A whole scene imported or duplicated: the arrivals of its traps are on it. By the GM who made it. */
 async function onCreateScene(scene, options, userId) {
   if ( (userId !== game.user.id) || !game.user.isGM ) return;
-  for ( const h of allTraps(scene) ) {
-    const { place } = normalizeMove(h.trap.move);
-    if ( !place || (place.scene === scene.id) || !scene.levels.has(place.level) ) continue;
-    try { await h.update({ "move.place.scene": scene.id }); }
-    catch(err) { log.warn(`trap ${nameOf(h)}: its arrival was not kept:`, err.message); }
+  for ( const found of [...scene.regions, ...scene.tokens, ...scene.walls].flatMap(writtenArrivals) ) {
+    if ( (found.place.scene !== scene.id) && scene.levels.has(found.place.level) ) await rewrite(found, { ...found.place, scene: scene.id });
   }
 }
 
@@ -71,16 +75,14 @@ async function onCreateScene(scene, options, userId) {
  * A trap pasted from another scene: its arrival there is forgotten, not only unread — this scene duplicated later would take it for its own.
  * By the GM who pasted it. A trap token's GMs are told by runtime/trap-moves.mjs; the others are told here.
  */
-async function onCreateCarrier(doc, options, userId) {
-  if ( (userId !== game.user.id) || !game.user.isGM || !doc.parent ) return;
-  const scene = (doc.documentName === "RegionBehavior") ? doc.parent.parent : doc.parent;
-  for ( const h of allTraps(scene) ) {
-    if ( (h.doc !== doc) && (h.doc.parent !== doc) ) continue;
-    const move = normalizeMove(h.trap.move);
-    if ( !move.place || (move.place.scene === scene.id) ) continue;
-    try { await h.update({ "move.place": null }); }
-    catch(err) { log.warn(`trap ${nameOf(h)}: its arrival on another scene was not forgotten:`, err.message); }
-    if ( (doc.documentName !== "Token") && lacksArrival(h) ) tellGMs(loc("TrapMoves.ChooseArrival", { trap: nameOf(h) }), { permanent: true, group: "trapMovesLevel", key: h.doc.uuid });
+async function onCreateCarrier(created, options, userId) {
+  if ( (userId !== game.user.id) || !game.user.isGM || !created.parent ) return;
+  for ( const found of writtenArrivals(created) ) {
+    const { doc } = found, scene = (doc.documentName === "RegionBehavior") ? doc.region.parent : doc.parent;
+    if ( found.place.scene === scene.id ) continue;
+    await rewrite(found, null);
+    const h = (doc.documentName === "Token") ? null : trapHandle(doc);
+    if ( h && lacksArrival(h) ) tellGMs(loc("TrapMoves.ChooseArrival", { trap: nameOf(h) }), { permanent: true, group: "trapMovesLevel", key: doc.uuid });
   }
 }
 

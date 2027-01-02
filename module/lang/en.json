@@ -2520,6 +2520,7 @@
       "NoDistance": "{trap}: no distance is set. Nobody is moved.",
       "NoWay": "{trap} will move nobody here: {why}",
       "ChooseLevel": "{trap}: movement to be completed. Choose the level of arrival in the trap's settings, under \"And also\".",
+      "Stopped": "{name} has not moved: something prevents its move (another module, for instance).",
       "Refused": "{name} has not moved: something holds back or prevents its move (an Opportunity Attack, another module…). If it is made later, what follows will be played.",
       "RollFall": "{name} falls {distance} on a scene you are not viewing: roll its falling damage yourself.",
       "Failed": "{trap}: its victims were not moved. The details are in the console (F12).",
