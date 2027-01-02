@@ -26,7 +26,8 @@
  */
 import { fieldsFor, fromDraft, setDraftValue, numberProblem, PREFIX } from "./trap-draft.mjs";
 import { normalizeTrap, SIZES } from "./traps.mjs";
-import { HIDDEN_SKILLS } from "./hidden.mjs";
+import { isDisarmCheck } from "./trap-disarm.mjs";
+import { isHiddenSkill } from "./hidden.mjs";
 import { FX_MODES } from "./trap-fx.mjs";
 import { MOVE_DIRS } from "./trap-moves.mjs";
 import { packageOf, compendiumLink, actorName, localPath, stripPremiumText, inertText, MAX_FILE } from "./trap-export-link.mjs";
@@ -177,14 +178,14 @@ const ENUMS = {
   rearm: v => normalizeTrap({ rearm: v }).rearm === v,
   failure: v => ["trigger", "nothing"].includes(v),
   minSize: v => SIZES.includes(v),
-  disarmCheck: v => ["thief", "arc"].includes(v),
+  disarmCheck: isDisarmCheck,
   effectMode: v => ["opener", "openerAround"].includes(v),   // lot 4b (TRP-82)
   "move.dir": v => MOVE_DIRS.includes(v),   // TRP-239
   "move.to": v => ["feet", "below", "above", "level"].includes(v),
   "animation.mode": v => FX_MODES.includes(v),   // lot 4c (TRP-70)
   "sound.mode": v => FX_MODES.includes(v),
-  "hidden.skill": v => Object.hasOwn(HIDDEN_SKILLS, v),
-  "source.hidden.skill": v => Object.hasOwn(HIDDEN_SKILLS, v)
+  "hidden.skill": isHiddenSkill,
+  "source.hidden.skill": isHiddenSkill
 };
 const NUMBERS = new Set(["initiative", "height", "delay", "disarmDc", "hidden.dc", "hidden.passive", "hidden.radius", "source.hidden.dc",
   "source.hidden.passive", "source.hidden.radius"]);
@@ -327,7 +328,7 @@ export function importPlan(file, draft, { actor=null, activities=null, area: inf
 /* -------------------------------------------- */
 
 /** The fields the active GM reads from a trap actor's text (runtime/traps.mjs `applyTrapChecks`), and the flag that says from which. */
-const CHECK_PATHS = ["hidden.skill", "hidden.dc", "disarmDc", "failure"];
+const CHECK_PATHS = ["hidden.skill", "hidden.dc", "disarmDc", "disarmCheck", "failure"];
 export const checksFlag = kind => `flags.darsh-loot.${(kind === "zone") ? "checksFrom" : "trapChecksFrom"}`;
 
 /**

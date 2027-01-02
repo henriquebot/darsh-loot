@@ -33,7 +33,7 @@ function disarmPlace(h, looter) {
   return disarmPlaces(h).sort((a, b) => placeDistance(looter, a) - placeDistance(looter, b))[0];
 }
 
-/** « Disarm the trap »: the character walks there first when out of reach (Core), then the thieves' tools check. */
+/** « Disarm the trap »: the character walks there first when out of reach (Core), then the chosen check. */
 export function disarmEntry(h, looter) {
   return trapMenuEntry({ icon: "fa-solid fa-screwdriver-wrench", label: loc("TrappedTrap.Disarm"), run: async () => {
     const source = trapSource(h.doc, disarmPlace(h, looter), h);
