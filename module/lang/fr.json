@@ -167,7 +167,7 @@
       },
       "DiscoveryVisibility": {
         "Name": "Qui voit où se trouve une découverte",
-        "Hint": "Quand un objet à découvrir est trouvé (Perception passive ou fouille), un signal sur la scène montre où il se trouve. Le MJ le voit toujours.",
+        "Hint": "Quand un objet à découvrir est trouvé (passivement ou par une fouille), un signal sur la scène montre où il se trouve. Le MJ le voit toujours.",
         "Finder": "Seulement les joueurs du personnage qui l'a trouvé",
         "Table": "Toute la table"
       },
@@ -707,11 +707,11 @@
         "hidden": {
           "enabled": {
             "label": "À découvrir",
-            "hint": "Invisible et inutilisable pour les joueurs tant qu'un personnage ne l'a pas trouvée (la valeur passive de la compétence choisie en passant, ou « Fouiller les environs »). Ses tuiles sont cachées et ses comportements du cœur sont sans effet jusque-là."
+            "hint": "Invisible et inutilisable pour les joueurs tant qu'un personnage ne l'a pas trouvée (en passant, par la valeur passive de la compétence choisie, ou par « Fouiller les environs »). Ses tuiles sont cachées et ses comportements du cœur sont sans effet jusque-là."
           },
           "skill": {
             "label": "Compétence",
-            "hint": "Compétence utilisée pour la détection passive et la fouille. Pour un piège magique, pensez à Arcanes."
+            "hint": "Compétence utilisée pour la détection passive et la fouille. Pour un piège magique, pensez aux Arcanes."
           },
           "dc": {
             "label": "DD de détection",
@@ -860,11 +860,11 @@
             "label": "Source cachée",
             "enabled": {
               "label": "Cachée",
-              "hint": "On ne voit pas la source tant qu'un personnage ne l'a pas trouvée (la valeur passive de la compétence choisie, ou « Fouiller les environs »). Son propre DD : trouver la source ne révèle pas le reste."
+              "hint": "On ne voit pas la source tant qu'un personnage ne l'a pas trouvée (par la valeur passive de la compétence choisie, ou par « Fouiller les environs »). Son propre DD : trouver la source ne révèle pas le reste."
             },
             "skill": {
               "label": "Compétence",
-              "hint": "Choisissez la compétence de détection. Pour un piège magique, pensez à Arcanes."
+              "hint": "Choisissez la compétence de détection. Pour un piège magique, pensez aux Arcanes."
             },
             "dc": {
               "label": "DD de détection",
@@ -909,11 +909,11 @@
         },
         "disarmDc": {
           "label": "DD de désamorçage",
-          "hint": "DD du jet de désamorçage choisi."
+          "hint": "DD du test de désamorçage choisi."
         },
         "disarmCheck": {
           "label": "Test de désamorçage",
-          "hint": "Choisissez une compétence ou un outil. Par défaut, le jet utilise les outils de voleur. Pour un piège magique, pensez à Arcanes."
+          "hint": "Une compétence ou un outil ; outils de voleur par défaut. Pour un piège magique, pensez aux Arcanes."
         },
         "failure": {
           "label": "Échec du désamorçage"
@@ -958,7 +958,7 @@
       "FloatFired": "Déclenché !",
       "ConfirmTitle": "Désamorcer le piège",
       "ConfirmText": "Tenter de désamorcer {trap} ? {name} fera un test d'outils de voleur.",
-      "ConfirmTextCheck": "Tenter de désamorcer {trap} ? {name} fera un test avec {check}.",
+      "ConfirmTextCheck": "Tenter de désamorcer {trap} ? {name} fera ce test : {check}.",
       "ConfirmYes": "Tenter",
       "ConfirmNo": "Renoncer",
       "Variant": {
@@ -967,8 +967,7 @@
       },
       "ThisTrap": "ce piège",
       "DisarmCheck": {
-        "Tools": "Outils",
-        "other": "Autres",
+        "other": "Autres outils",
         "artisan": "Outils d’artisan",
         "games": "Jeux",
         "instrument": "Instruments de musique",
@@ -1059,11 +1058,11 @@
           },
           "disarmDc": {
             "label": "DD de désamorçage",
-            "hint": "DD du jet de désamorçage choisi."
+            "hint": "DD du test de désamorçage choisi."
           },
           "disarmCheck": {
             "label": "Test de désamorçage",
-            "hint": "Choisissez une compétence ou un outil. Par défaut, le jet utilise les outils de voleur. Pour un piège magique, pensez à Arcanes."
+            "hint": "Une compétence ou un outil ; outils de voleur par défaut. Pour un piège magique, pensez aux Arcanes."
           },
           "failure": {
             "label": "Échec du désamorçage"
@@ -1076,11 +1075,11 @@
             "label": "Piège caché",
             "enabled": {
               "label": "Caché",
-              "hint": "Le piège ne se voit pas tant qu'un personnage ne l'a pas trouvé (la valeur passive de la compétence choisie, ou « Fouiller les environs »). Repéré, le coffre brille en rouge et l'ouvrir demande d'abord : désamorcer, ouvrir quand même ou renoncer."
+              "hint": "Le piège ne se voit pas tant qu'un personnage ne l'a pas trouvé (par la valeur passive de la compétence choisie, ou par « Fouiller les environs »). Repéré, le coffre brille en rouge et l'ouvrir demande d'abord : désamorcer, ouvrir quand même ou renoncer."
             },
             "skill": {
               "label": "Compétence",
-              "hint": "Choisissez la compétence de détection. Pour un piège magique, pensez à Arcanes."
+              "hint": "Choisissez la compétence de détection. Pour un piège magique, pensez aux Arcanes."
             },
             "dc": {
               "label": "DD de détection",
@@ -1118,11 +1117,11 @@
               "label": "Source cachée",
               "enabled": {
                 "label": "Cachée",
-                "hint": "On ne voit pas la source tant qu'un personnage ne l'a pas trouvée (la valeur passive de la compétence choisie, ou « Fouiller les environs »). Son propre DD : trouver la source ne révèle pas le reste."
+                "hint": "On ne voit pas la source tant qu'un personnage ne l'a pas trouvée (par la valeur passive de la compétence choisie, ou par « Fouiller les environs »). Son propre DD : trouver la source ne révèle pas le reste."
               },
               "skill": {
                 "label": "Compétence",
-                "hint": "Choisissez la compétence de détection. Pour un piège magique, pensez à Arcanes."
+                "hint": "Choisissez la compétence de détection. Pour un piège magique, pensez aux Arcanes."
               },
               "dc": {
                 "label": "DD de détection",
@@ -2134,7 +2133,7 @@
         "SpotBoth": "Le déclencheur et la source reçoivent ce DD ; les options avancées leur en donnent un chacun.",
         "Differs": "différents — voir les options avancées",
         "Disarm": "DD pour le désamorcer",
-        "DisarmHint": "Test : {check}. Modifiez-le dans les options avancées.",
+        "DisarmHint": "Test : {check}. Il se change dans les options avancées.",
         "NoDisarm": "Sans DD, le désamorçage réussit à coup sûr (la fiche de ce piège n'en donne pas toujours un)."
       },
       "After": {
@@ -2790,8 +2789,8 @@
         "Hidden": "Caché",
         "HiddenHint": "Les joueurs ne le voient pas.",
         "VisibleHint": "Les joueurs voient son image.",
-        "SpotHint": "Utilisez la valeur passive au passage ou faites un jet lors d’une fouille. Pour un piège magique, pensez à Arcanes.",
-        "DisarmHint": "Choisissez une compétence ou un outil. Pour un piège magique, pensez à Arcanes. Laissez le DD vide pour une réussite automatique.",
+        "SpotHint": "Valeur passive en passant à côté, ou une fouille. Pour un piège magique, pensez aux Arcanes.",
+        "DisarmHint": "Une compétence ou un outil. Pour un piège magique, pensez aux Arcanes. DD vide : le désamorçage réussit toujours.",
         "After": "Une fois déclenché",
         "never": "Ne sert qu'une fois",
         "neverHint": "Il reste déclenché.",
@@ -2818,7 +2817,7 @@
         "DisarmSure": "Réussit toujours",
         "After": "Ensuite",
         "AfterTime": "Se réarme après {n} min",
-        "Later": "Une zone d'une autre forme et les réglages plus rares (agir à chaque round, être détruit, piège magique, taille et hauteur) se changent dans la fenêtre du piège, une fois posé.",
+        "Later": "Une zone d'une autre forme et les réglages plus rares (agir à chaque round, être détruit, taille et hauteur) se changent dans la fenêtre du piège, une fois posé.",
         "Folder": "Il sera rangé dans le dossier « {folder} » de l'onglet Acteurs.",
         "Text": "Texte",
         "Images": "Images",
@@ -2901,7 +2900,7 @@
         "Ask": "Enregistrer ces changements ?",
         "Lead": "Relisez, corrigez au besoin. Rien n'est changé avant « Enregistrer ».",
         "Save": "Enregistrer",
-        "Later": "Les réglages plus rares (agir à chaque round, être détruit, piège magique, taille et hauteur) se changent dans la fenêtre du piège, une fois posé.",
+        "Later": "Les réglages plus rares (agir à chaque round, être détruit, taille et hauteur) se changent dans la fenêtre du piège, une fois posé.",
         "PlacedNone": "Aucun piège de ce type n'est posé : ceux que vous poserez auront ces réglages.",
         "PlacedOne": "Un piège de ce type est déjà posé : ses jets, ses dégâts et le nom de son attaque suivront, sauf s'il a été changé à part. Le nom de son jeton, son image, ses zones et ses DD pour le repérer et le désamorcer ne changent pas.",
         "PlacedMany": "{n} pièges de ce type sont déjà posés : leurs jets, leurs dégâts et le nom de leur attaque suivront, sauf ceux changés à part. Le nom de leur jeton, leur image, leurs zones et leurs DD pour les repérer et les désamorcer ne changent pas.",
@@ -3062,7 +3061,7 @@
       "DisarmableHint": "Décoché : le danger ne se désamorce pas (les joueurs n'ont pas « Désamorcer »). Appliqué immédiatement.",
       "DisarmableOn": "{name} : le danger peut être désamorcé.",
       "DisarmableOff": "{name} : le danger ne peut pas être désamorcé.",
-      "DisarmCheckHint": "Choisissez une compétence ou un outil. Par défaut, le jet utilise les outils de voleur. Pour un danger magique, pensez à Arcanes.",
+      "DisarmCheckHint": "Une compétence ou un outil ; outils de voleur par défaut. Pour un danger magique, pensez aux Arcanes.",
       "ResetHint": "Le danger est de nouveau actif et n'est plus désamorcé. Appliqué immédiatement.",
       "OutOfPlayHint": "Le danger disparaît pour les joueurs et ne touche plus personne. Appliqué immédiatement. Décocher remet le danger en jeu.",
       "SoundHint": "Par défaut, Butin et commerce n'y joue aucun son quand le danger frappe. « Choisir un fichier… » : ce son est joué pour tous ceux qui regardent cette scène, à ce niveau.",

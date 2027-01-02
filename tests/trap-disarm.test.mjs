@@ -65,3 +65,17 @@ it("rolls the chosen skill or the default tools at the same DC", () => {
   expect(actor.rollSkill).toHaveBeenCalledWith({ skill: "slt", target: 16 }, { configure: false });
   expect(actor.rollToolCheck).toHaveBeenCalledWith({ tool: "thief", target: 16 }, { configure: false });
 });
+
+it("the confirmation names the check in one sentence, thieves' tools keeping theirs", async () => {
+  const { disarmConfirmText } = await import("../module/scripts/runtime/trap-roll.mjs");
+  const said = [];
+  vi.stubGlobal("game", { i18n: { localize: key => key, format: (key, data) => { said.push({ key, data }); return key; } } });
+  vi.stubGlobal("foundry", { utils: { escapeHTML: text => text } });
+  configureHiddenSkills(() => ({ ath: { label: "Athletics" } }));
+  configureDisarmTools(() => ({ smith: {} }), () => "Smith's Tools");
+  for ( const disarmCheck of ["ath", "smith", "gone", undefined] ) disarmConfirmText({ disarmCheck, disarmDc: 17 }, { name: "Pat", trap: "Pit" });
+  expect(said.map(s => [s.key, s.data.check])).toEqual([["DLO.TrapZone.ConfirmTextCheck", "Athletics"], ["DLO.TrapZone.ConfirmTextCheck", "Smith's Tools"],
+    ["DLO.TrapZone.ConfirmText", undefined], ["DLO.TrapZone.ConfirmText", undefined]]);
+  expect(JSON.stringify(said)).not.toContain("17");   // the DC is never told
+  vi.unstubAllGlobals();
+});

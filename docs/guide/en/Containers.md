@@ -93,7 +93,7 @@ Tick **Hidden** so players neither see nor use the container until a character f
 
 | Field | What it does |
 |---|---|
-| **Skill** | Perception or Investigation. |
+| **Skill** | Perception by default; any dnd5e skill. |
 | **Detection DC** | The passive score, or search roll, to reach. |
 | **Passive distance** | In feet: a character who comes this close, **in line of sight**, finds it if their passive score reaches the DC. 0: no passive detection. |
 | **Search radius** | Maximum distance for "Search the surroundings" (a needle is only seen at 5 ft). |

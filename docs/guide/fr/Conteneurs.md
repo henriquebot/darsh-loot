@@ -95,7 +95,7 @@ restent cachées jusque-là.
 
 | Champ | Ce qu'il fait |
 |---|---|
-| **Compétence** | Perception ou Investigation. |
+| **Compétence** | Perception par défaut ; toute compétence de dnd5e. |
 | **DD de détection** | La valeur passive, ou le jet de fouille, à atteindre. |
 | **Distance passive** | En pieds : un personnage qui arrive à cette distance, **en ligne de vue**, le trouve si sa valeur passive atteint le DD. 0 : pas de détection passive. |
 | **Rayon de fouille** | Distance maximale pour « Fouiller les environs » (une aiguille ne se voit qu'à 5 ft). |

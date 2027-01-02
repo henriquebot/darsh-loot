@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { searchSkills, judgeSearch, untried } from "../module/scripts/core/search-report.mjs";
+import { configureHiddenSkills } from "../module/scripts/core/hidden.mjs";
 
 const thing = (skill, dc=15, tried=[]) => ({ hidden: { skill, dc }, tried });
 
@@ -42,4 +43,11 @@ describe("the outcome, thing by thing (OBJ-57)", () => {
     const trap = thing("inv", 12);
     expect(judgeSearch([trap], "pj", { prc: 3, inv: 4 })).toEqual([{ thing: trap, skill: "inv", dc: 12, outcome: "missed" }]);
   });
+});
+
+it("a trap found with another skill of dnd5e: that skill is rolled too, once, after Perception", () => {
+  configureHiddenSkills(() => ({ ath: { label: "Athletics" }, prc: { label: "Perception" }, sur: { label: "Survival" } }));
+  expect(searchSkills([thing("sur"), thing("inv"), thing("sur")])).toEqual(["prc", "inv", "sur"]);
+  expect(searchSkills([thing("prc")])).toEqual(["prc"]);
+  configureHiddenSkills(() => ({}));
 });

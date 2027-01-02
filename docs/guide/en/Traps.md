@@ -120,7 +120,7 @@ One window for every trap, in two tabs.
 |---|---|
 | **Which trap?** | What strikes: the form of a simple trap, otherwise a summary of its sheet and **"Open the sheet"**. |
 | **DC to spot it** | The score to reach, in passing or by searching. |
-| **DC to disarm it** | The thieves' tools check. Empty: always a success. |
+| **DC to disarm it** | The disarm check, thieves' tools unless you pick another one. Empty: always a success. |
 | **Rearms** | **Never**, **When the GM rearms it** or **By itself, after a delay** (in minutes of world time). |
 | **Acts each round** | In combat, the trap has its own line in the tracker, at the initiative you choose, and strikes the creatures in its area on its turn, until it is disarmed, destroyed or the combat ends. While it is hidden, only the GM sees that line. |
 | **Destructible** | Trap tokens only. Once spotted, it can be attacked and takes area damage; at 0 Hit Points it is destroyed and no longer goes off. A simple trap starts with AC 15 and 10 HP; the others keep those of their sheet. |
@@ -134,9 +134,9 @@ One window for every trap, in two tabs.
 |---|---|
 | **Smallest creature that sets it off** | **Small** by default: a rat or a Tiny familiar walks over it. |
 | **Does not go off above** | A creature flying higher passes. 0: only creatures on the ground set it off. |
-| **To discover** | Skill (Perception or Investigation), DC, passive distance, reach of a search, what is seen. |
+| **To discover** | Skill (Perception by default; any dnd5e skill, such as Arcana for a magical trap), DC, passive distance, reach of a search, what is seen. |
 | **No image for the players** | For a trap with no visible object (a glyph): once spotted, the players only see the squares to avoid. |
-| **Disarm check** | Thieves' tools, or Arcana for a magical trap. |
+| **Disarm check** | Thieves' tools by default; any dnd5e skill or tool, such as Arcana for a magical trap. The character needs neither the proficiency nor the tool: without the proficiency, the roll has no proficiency bonus. |
 | **If the disarm fails** | Nothing, or **The trap goes off** (default). |
 | **Ambience image** | An image to show the players from the trap's menu. |
 
@@ -147,7 +147,7 @@ Detection distances are in feet, converted automatically on a metric scene. **"E
 
 ## Finding a trap
 
-- **In passing** (passive Perception): a character who comes within the **passive distance**, **in line of sight**, finds the hidden part
+- **In passing** (passive score of the trap's skill, Perception by default): a character who comes within the **passive distance**, **in line of sight**, finds the hidden part
   if their passive score reaches the DC. The whole table sees a card "X notices something", a text over the token, and hears a sound; the
   details are whispered to the player.
 - **By searching**: right-click your own token → **"Search the surroundings"**. Out of combat, the search takes **10 s** (a gauge over the
@@ -164,8 +164,8 @@ Detection distances are in feet, converted automatically on a metric scene. **"E
 
 - Right-click the spotted trap (its token, its square, the chest, the door) → **"Disarm the trap"**. The character first walks up to it if
   too far.
-- The player confirms, then disarming takes **5 s** (gauge over the token, tool sounds; moving interrupts it), then their thieves' tools
-  check is rolled.
+- The player confirms, then disarming takes **5 s** (gauge over the token, tool sounds; moving interrupts it), then the
+  trap's check is rolled (thieves' tools by default).
 - The result waits for the 3D dice: success, failure, or **set off** if the failure makes the trap go off. The whole table sees it (card,
   text over the token) and hears it.
 

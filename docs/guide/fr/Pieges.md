@@ -130,7 +130,7 @@ Une seule fenêtre pour tous les pièges, en deux onglets.
 |---|---|
 | **Quel piège ?** | Ce qui frappe : le formulaire d'un piège simple, sinon le résumé de sa fiche et **« Ouvrir la fiche »**. |
 | **DD pour le repérer** | La valeur à atteindre, en passant ou en fouillant. |
-| **DD pour le désamorcer** | Le test d'outils de voleur. Vide : réussite assurée. |
+| **DD pour le désamorcer** | Le test de désamorçage, aux outils de voleur sauf autre choix. Vide : réussite assurée. |
 | **Se réarme** | **Jamais**, **Quand le MJ le réarme** ou **Tout seul, après un délai** (en minutes de temps du monde). |
 | **Agit à chaque round** | En combat, le piège a sa ligne dans le suivi, à l'initiative choisie, et frappe à son tour les créatures de sa zone, jusqu'à son désamorçage, sa destruction ou la fin du combat. Caché, sa ligne n'est visible que du MJ. |
 | **Destructible** | Jeton piège seulement. Une fois repéré, il peut être attaqué et subit les dégâts de zone ; à 0 point de vie, il est détruit et ne part plus. Un piège simple a une CA de 15 et 10 points de vie au départ ; les autres gardent ceux de leur fiche. |
@@ -144,9 +144,9 @@ Une seule fenêtre pour tous les pièges, en deux onglets.
 |---|---|
 | **Taille minimale pour le déclencher** | **Petite** par défaut : un rat ou un familier Très petit passe dessus. |
 | **Ne se déclenche pas au-dessus de** | Une créature qui vole plus haut passe. 0 : seules les créatures au sol le déclenchent. |
-| **Options de détection** | Compétence (Perception ou Investigation), DD, distance de repérage passif, portée d'une fouille, indice visible. |
+| **Options de détection** | Compétence (Perception par défaut ; toute compétence de dnd5e, par exemple Arcanes pour un piège magique), DD, distance de repérage passif, portée d'une fouille, indice visible. |
 | **Aucune image pour les joueurs** | Pour un piège sans objet visible (un glyphe) : une fois repéré, les joueurs ne voient que les cases à éviter. |
-| **Test de désamorçage** | Outils de voleur, ou Arcanes pour un piège magique. |
+| **Test de désamorçage** | Outils de voleur par défaut ; toute compétence ou tout outil de dnd5e, par exemple Arcanes pour un piège magique. Le personnage n'a besoin ni de la maîtrise ni de l'outil : sans la maîtrise, le jet n'a pas de bonus de maîtrise. |
 | **Si le désamorçage rate** | Rien, ou **Le piège se déclenche** (par défaut). |
 | **Image d'ambiance** | Une image à montrer aux joueurs depuis le menu du piège. |
 
@@ -158,7 +158,7 @@ par un fichier.
 
 ## Trouver un piège
 
-- **En passant** (Perception passive) : un personnage qui arrive à la **distance passive**, **en ligne de vue**, trouve la partie cachée si
+- **En passant** (valeur passive de la compétence du piège, Perception par défaut) : un personnage qui arrive à la **distance passive**, **en ligne de vue**, trouve la partie cachée si
   sa valeur passive atteint le DD. Toute la table voit une carte « X remarque quelque chose », un texte au-dessus du jeton et entend un
   son ; le détail est chuchoté au joueur.
 - **En cherchant** : clic droit sur son propre jeton → **« Fouiller les environs »**. Hors combat, la fouille dure **10 s** (une jauge
@@ -176,8 +176,8 @@ par un fichier.
 
 - Clic droit sur le piège repéré (son jeton, sa case, le coffre, la porte) → **« Désamorcer le piège »**. Le personnage s'en approche
   d'abord s'il est trop loin.
-- Le joueur confirme, puis le désamorçage dure **5 s** (jauge au-dessus du jeton, bruit d'outils ; bouger l'interrompt), puis son test
-  d'outils de voleur (ou d'Arcanes) est lancé.
+- Le joueur confirme, puis le désamorçage dure **5 s** (jauge au-dessus du jeton, bruit d'outils ; bouger l'interrompt), puis le test
+  du piège est lancé (outils de voleur par défaut).
 - Le résultat attend la fin des dés 3D : réussi, raté, ou **déclenché** si l'échec fait partir le piège. Toute la table le voit (carte,
   texte au-dessus du jeton) et l'entend.
 

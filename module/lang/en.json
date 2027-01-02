@@ -167,7 +167,7 @@
       },
       "DiscoveryVisibility": {
         "Name": "Who sees where a discovery is",
-        "Hint": "When something to discover is found (passive Perception or a search), a ping on the scene shows where it is. The GM always sees it.",
+        "Hint": "When something to discover is found (passively or by a search), a ping on the scene shows where it is. The GM always sees it.",
         "Finder": "Only the players of the character who found it",
         "Table": "The whole table"
       },
@@ -958,7 +958,7 @@
       "FloatFired": "Set off!",
       "ConfirmTitle": "Disarm the trap",
       "ConfirmText": "Try to disarm {trap}? {name} will make a thieves' tools check.",
-      "ConfirmTextCheck": "Try to disarm {trap}? {name} will make a check using {check}.",
+      "ConfirmTextCheck": "Try to disarm {trap}? {name} will make this check: {check}.",
       "ConfirmYes": "Try",
       "ConfirmNo": "Give up",
       "Variant": {
@@ -967,9 +967,8 @@
       },
       "ThisTrap": "this trap",
       "DisarmCheck": {
-        "Tools": "Tools",
-        "other": "Other",
-        "artisan": "Artisan tools",
+        "other": "Other tools",
+        "artisan": "Artisan's tools",
         "games": "Gaming sets",
         "instrument": "Musical instruments",
         "Thief": "Thieves' tools"
@@ -2790,8 +2789,8 @@
         "Hidden": "Hidden",
         "HiddenHint": "The players do not see it.",
         "VisibleHint": "The players see its image.",
-        "SpotHint": "Use the passive score when walking by, or roll during a search. Consider Arcana for a magical trap.",
-        "DisarmHint": "Choose a skill or a tool. Consider Arcana for a magical trap. Leave the DC blank for automatic success.",
+        "SpotHint": "Passive score when walking by, or a search. Consider Arcana for a magical trap.",
+        "DisarmHint": "Choose a skill or a tool. Consider Arcana for a magical trap. Empty DC: disarming it always succeeds.",
         "After": "Once it has gone off",
         "never": "Works only once",
         "neverHint": "It stays sprung.",
@@ -2818,7 +2817,7 @@
         "DisarmSure": "Always succeeds",
         "After": "Afterwards",
         "AfterTime": "Rearms after {n} min",
-        "Later": "A zone of another shape and the rarer settings (acting each round, being destroyed, magical trap, size and height) are changed in the trap's own window, once placed.",
+        "Later": "A zone of another shape and the rarer settings (acting each round, being destroyed, size and height) are changed in the trap's own window, once placed.",
         "Folder": "It will be filed in the folder \"{folder}\" of the Actors tab.",
         "Text": "Text",
         "Images": "Images",
@@ -2901,7 +2900,7 @@
         "Ask": "Save these changes?",
         "Lead": "Read it through, change what you need. Nothing is changed before « Save ».",
         "Save": "Save",
-        "Later": "The rarer settings (acting each round, being destroyed, magical trap, size and height) are changed in the trap's own window, once placed.",
+        "Later": "The rarer settings (acting each round, being destroyed, size and height) are changed in the trap's own window, once placed.",
         "PlacedNone": "No trap of this kind is placed: the next ones you place will have these settings.",
         "PlacedOne": "One trap of this kind is already placed: its rolls, its damage and its attack's name will follow, unless it was changed on its own. Its token's name, its image, its zones and the DCs to spot and disarm it do not change.",
         "PlacedMany": "{n} traps of this kind are already placed: their rolls, their damage and their attack's name will follow, unless changed on their own. Their tokens' names, their images, their zones and the DCs to spot and disarm them do not change.",
