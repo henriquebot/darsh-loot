@@ -298,6 +298,14 @@ describe("trap-export: the imported DCs win over the actor's text (lot 4d review
     expect(keepChecks("zone", draftChanges("zone", before, dcOnly), dcOnly)).toEqual(draftChanges("zone", before, dcOnly));
   });
 
+  it("TRP-16, TRP-269: an actor chosen with another disarm check freezes nothing: the DCs are still read from its text", () => {
+    for ( const kind of ["zone", "door", "container"] ) {
+      const was = toDraft(kind, { disarmDc: 12 }), now = { ...was, actor: DMG, disarmCheck: "arc" }, changes = draftChanges(kind, was, now);
+      expect(Object.keys(changes)).toHaveLength(2);
+      expect(keepChecks(kind, changes, now)).toEqual(changes);
+    }
+  });
+
   it("no actor, or a carrier without one (token, prototype): nothing added", () => {
     expect(keepChecks("zone", {}, before, { imported: ["disarmDc"] })).toEqual({});
     expect(keepChecks("token", {}, toDraft("token", { actor: DMG }), { imported: ["disarmDc"] })).toEqual({});

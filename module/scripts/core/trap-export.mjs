@@ -328,7 +328,7 @@ export function importPlan(file, draft, { actor=null, activities=null, area: inf
 /* -------------------------------------------- */
 
 /** The fields the active GM reads from a trap actor's text (runtime/traps.mjs `applyTrapChecks`), and the flag that says from which. */
-const CHECK_PATHS = ["hidden.skill", "hidden.dc", "disarmDc", "disarmCheck", "failure"];
+const CHECK_PATHS = ["hidden.skill", "hidden.dc", "disarmDc", "failure"];
 export const checksFlag = kind => `flags.darsh-loot.${(kind === "zone") ? "checksFrom" : "trapChecksFrom"}`;
 
 /**

@@ -9,8 +9,8 @@ const { token: TOKEN, prototype: PROTOTYPE } = PREFIX;
 const STATE = new Set(["enabled", "hidden.enabled", "hidden.found", "source.hidden.enabled", "source.hidden.found"]);
 /** TRP-246: a level or a place of one scene means nothing to the kind, which keeps « a given level » and « teleported », to be completed for each trap. */
 const OF_ONE_SCENE = new Set(["move.level", "move.place"]);
-/** The fields a premium trap's text gives (runtime/traps.mjs `applyTrapChecks`): one set by the GM, the five are. */
-const CHECKS = ["hidden.skill", "hidden.dc", "disarmDc", "disarmCheck", "failure"];
+/** The fields a premium trap's text gives (runtime/traps.mjs `applyTrapChecks`): one set by the GM, the four are. */
+const CHECKS = ["hidden.skill", "hidden.dc", "disarmDc", "failure"];
 
 /** The field a path belongs to (`hidden.dc` → `hidden`, `source.hidden.dc` → `source.hidden`). */
 const fieldOf = path => (path.startsWith("source.hidden.") ? "source.hidden" : path.startsWith("source.") ? path : path.split(".")[0]);
@@ -29,7 +29,7 @@ export function kindChanges(changes) {
 export const changesFor = (kind, changes) => Object.fromEntries(Object.entries(changes).filter(([path]) => fieldsFor(kind).has(fieldOf(path))));
 
 /**
- * What the prototype token takes, prefix included. A DC among them: the five checks are written as the draft has them, or the next drop would
+ * What the prototype token takes, prefix included. A DC among them: the four checks are written as the draft has them, or the next drop would
  * read the others nowhere — and the kind is marked as having its checks (`trapChecksFrom`), or the next drop would read the actor's text
  * over them.
  * @param {object} changes   `kindChanges`
