@@ -38,8 +38,8 @@ export default {
     ctx.expect(fell.moved.length === 1 && !fell.moved[0].text.includes("Cellar") && after.said.some(t => t.includes(fell.moved[0].text)) && fell.notes.includes("Cellar"), `the chat says it without the place, the GM reads it (${show([fell.moved, fell.notes])})`);
 
     // 2, 3. A short fall; a fall counted in the damage; rearmed.
-    const short = await gm(`await put(walker(), 1000, 700); await moving({ dir: "down", feet: 5 }); await launches("utility"); const r = await fire([walker()]); return { ...r, at: at(walker()), held: text("TrapMoves.Where.held").split("}")[1].slice(0, 30) };`);
-    ctx.expect(short.at.e === 20 && short.at.l === s.upper && !short.falls.length && !short.at.prone && !short.at.falling && short.at.hp === 300 && short.notes.includes(short.held), `5 ft, a level further down: no roll, no harm, at the floor's height, never « Falling » (${short.notes.includes(short.held)}) (${show(short)})`);
+    const short = await gm(`await put(walker(), 1000, 700); await moving({ dir: "down", feet: 5 }); await launches("utility"); const r = await fire([walker()]); return { ...r, at: at(walker()) };`);
+    ctx.expect(short.at.e === 15 && short.at.l === s.upper && !short.falls.length && !short.at.prone && !short.at.falling && short.at.hp === 300, `5 ft, a level further down: no roll, no harm, 5 ft below the floor, never « Falling » (${show(short)})`);
     const counted = await gm(`await put(walker(), 1000, 700); await moving({ dir: "down", to: "below", counted: true }); await launches("damage", { damage: HURT(7) }); const r = await fire([walker()]);
       const state = await import(S + "runtime/trap-token-state.mjs"); await state.setTrapState(h(), "hidden"); await wait(500); return { ...r, at: at(walker()) };`);
     ctx.expect(counted.at.e === 0 && !counted.falls.length && counted.at.prone && counted.at.hp === 293, `counted in its damage: no falling roll, 7 lost, Prone; rearmed, it stays down (${show(counted)})`);

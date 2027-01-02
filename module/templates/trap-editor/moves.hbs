@@ -35,7 +35,6 @@
       <span>{{moves.units}}</span>
       {{/if}}
     </div>
-    {{#if moves.pit}}<p class="hint">{{localize "DLO.TrapMoves.PitHint"}}</p>{{/if}}
     {{#if moves.thrown}}<p class="hint">{{localize "DLO.TrapMoves.ThrownHint"}}</p>{{/if}}
     {{#if moves.lifted}}<p class="hint">{{localize "DLO.TrapMoves.LiftedHint"}}</p>{{/if}}
     {{#if moves.falls}}<p class="hint{{#if moves.twice}} dlo-simple-problem{{/if}}" data-fall-hint="{{#if moves.once}}counted{{/if}}">{{localize "DLO.TrapMoves.FallHint"}}</p>{{/if}}

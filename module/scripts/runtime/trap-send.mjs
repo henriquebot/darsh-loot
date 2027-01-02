@@ -7,6 +7,7 @@ import { loc, log } from "../shared.mjs";
 import { route } from "./router.mjs";
 import { tellGMs } from "./feedback.mjs";
 import { PLAYER_MS } from "./trap-verdict.mjs";
+import { enterPit, leavePit } from "../adapter/trap-pit.mjs";
 
 /** A move not made at once: when the GMs are told (ms). It is watched for as long as somebody may have a window to answer. */
 const TOLD_MS = 3000;
@@ -31,6 +32,14 @@ const there = ({ x, y, elevation, to, token }) => near(token._source.elevation, 
 
 /** The moves asked and not seen yet. */
 const watched = new Set();
+/** Does this creature still have to get to the bottom of a pit? */
+export const awaitsPit = token => [...watched].some(w => w.way.pit && (w.way.token === token));
+
+/** A move that will not be made: the creature is not held at the bottom of a pit it did not fall in. */
+function giveUp(watch) {
+  watched.delete(watch);
+  if ( watch.way.pit && !awaitsPit(watch.way.token) ) leavePit(watch.way.token).catch(err => log.warn("trap: the bottom of a pit:", err.message));
+}
 
 /**
  * Gone in one displacement: a teleport, a lift, a fall that lands aside. The engine holds none of them back — it was refused, and is not
@@ -69,7 +78,6 @@ function onMoveToken(token, movement) {
  */
 export async function send(h, way, chain, late) {
   const { token, distance } = way, falls = ["fall", "throw"].includes(way.way);
-  if ( way.held && near(token._source.elevation, way.elevation) ) return way;
   const id = foundry.utils.randomID(), watch = { id, way, trap: h.uuid, chain: new Set([...chain, h.uuid]), falls: falls && !way.aside };
   for ( const older of watched ) if ( (older.way.token === token) && (older.trap === h.uuid) ) watched.delete(older);   // it goes off again: one move, one line
   const made = new Promise(resolve => { watch.made = () => resolve(true); });
@@ -77,15 +85,18 @@ export async function send(h, way, chain, late) {
   carry(id, watch.chain);
   let done = false;
   try {
-    done = await token.move(stepsOf(way), { id, ...((way.way === "throw") ? {} : { animate: false }), ...(falls ? { dnd5e: { fall: { distance } } } : {}) });
+    if ( way.pit ) await enterPit(token, way);
+    done = await token.move(stepsOf(way), { id, ...((way.way === "throw") ? {} : { animate: false }),
+      // The floor opens under it: a real one (a Surface) stops any step but a displacement.
+      ...((way.way === "fall") ? { constrainOptions: { ignoreWalls: true } } : {}), ...(falls ? { dnd5e: { fall: { distance } } } : {}) });
   } catch(err) { log.warn(`trap: ${token.name} was not moved:`, err.message); }
   if ( done && there(way) ) { watched.delete(watch); return way; }
   if ( await Promise.race([made, new Promise(resolve => setTimeout(() => resolve(false), TOLD_MS))]) ) return way;
   if ( !watched.has(watch) ) return null;   // given up meanwhile: the same trap again, or another one
-  if ( jumps(way) ) watched.delete(watch);
+  if ( jumps(way) ) giveUp(watch);
   tellGMs(loc(jumps(way) ? "TrapMoves.Stopped" : "TrapMoves.Refused", { name: token.name }), { group: "trapMoves", key: `held ${token.uuid}` });
   if ( jumps(way) ) return null;
-  const gaveUp = setTimeout(() => watched.delete(watch), PLAYER_MS);
+  const gaveUp = setTimeout(() => giveUp(watch), PLAYER_MS);
   made.then(() => { clearTimeout(gaveUp); late(way); });
   return null;
 }
